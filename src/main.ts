@@ -10,7 +10,7 @@ const appEl = document.getElementById('app');
 if (!appEl) throw new Error('#app not found');
 const app: HTMLElement = appEl;
 
-const DEFAULT_TITLE = '돌봄 선택 노트 — 우리 지역 요양·돌봄, AI 6곳이 같은 곳을 말하나';
+const DEFAULT_TITLE = '돌봄 선택 노트: 우리 지역 요양·돌봄, AI 6곳이 같은 곳을 말하나';
 
 type Route =
   | { name: 'home' }
@@ -72,7 +72,7 @@ async function render(): Promise<void> {
   // 문서 제목과 포커스: 화면 이동 뒤 제목을 바꾸고 본문으로 포커스를 옮긴다.
   const heading = target.querySelector<HTMLElement>('main h1') ?? target.querySelector<HTMLElement>('.topbar-title');
   const headingText = heading?.textContent?.trim() ?? '';
-  document.title = route.name === 'home' || !headingText ? DEFAULT_TITLE : `${headingText} — 돌봄 선택 노트`;
+  document.title = route.name === 'home' || !headingText ? DEFAULT_TITLE : `${headingText} · 돌봄 선택 노트`;
   if (!firstRender) {
     const main = target.querySelector<HTMLElement>('main');
     if (main) {

@@ -13,7 +13,7 @@ function deltaText(rank: number, previous: number | null): { text: string; cls: 
   const d = previous - rank;
   if (d > 0) return { text: `▲ ${d}`, cls: 'up' };
   if (d < 0) return { text: `▼ ${Math.abs(d)}`, cls: 'down' };
-  return { text: '–', cls: 'flat' };
+  return { text: '-', cls: 'flat' };
 }
 
 export async function renderCategory(root: HTMLElement, key: string): Promise<void> {
@@ -61,7 +61,7 @@ export async function renderCategory(root: HTMLElement, key: string): Promise<vo
         'div',
         { class: 'week-stamp' },
         h('span', { class: 'week-chip', text: `측정 주 ${snap.weekStart}` }),
-        h('span', { class: 'week-range', text: `방법론 v${snap.history.weeks.at(-1)?.methodologyVersion ?? meta.methodologyVersion ?? '–'}` }),
+        h('span', { class: 'week-range', text: `방법론 v${snap.history.weeks.at(-1)?.methodologyVersion ?? meta.methodologyVersion ?? '-'}` }),
         h('span', { class: 'source-chip', text: '출처: GenRank.com' }),
       ),
       staleBanner(meta),
@@ -89,9 +89,9 @@ export async function renderCategory(root: HTMLElement, key: string): Promise<vo
               ...weeks.map((w, i) =>
                 h(
                   'span',
-                  { class: `spark-cell${i === weeks.length - 1 ? ' now' : ''}`, title: `${w.weekStart} · 방법론 ${w.methodologyVersion ?? '–'}` },
+                  { class: `spark-cell${i === weeks.length - 1 ? ' now' : ''}`, title: `${w.weekStart} · 방법론 ${w.methodologyVersion ?? '-'}` },
                   h('small', { text: w.weekStart.slice(5) }),
-                  h('b', { text: hist.ranks[i] === null ? '–' : `${hist.ranks[i]}위` }),
+                  h('b', { text: hist.ranks[i] === null ? '-' : `${hist.ranks[i]}위` }),
                 ),
               ),
             )
@@ -110,7 +110,7 @@ export async function renderCategory(root: HTMLElement, key: string): Promise<vo
       h(
         'p',
         { class: 'muted small' },
-        `주별 방법론: ${weeks.map((w) => `${w.weekStart.slice(5)} v${w.methodologyVersion ?? '–'}`).join(' · ')}. 7.x 방법론은 서로 비교할 수 있어요.`,
+        `주별 방법론: ${weeks.map((w) => `${w.weekStart.slice(5)} v${w.methodologyVersion ?? '-'}`).join(' · ')}. 7.x 방법론은 서로 비교할 수 있어요.`,
       ),
     ),
   );

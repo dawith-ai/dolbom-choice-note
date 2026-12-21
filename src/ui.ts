@@ -91,12 +91,12 @@ export const INTENT_KO: Record<string, string> = {
 };
 
 export function fmtPct(rate: number | null): string {
-  if (rate === null) return '–';
+  if (rate === null) return '-';
   return `${Math.round(rate * 100)}%`;
 }
 
 export function fmtRank(rank: number | null): string {
-  return rank === null ? '–' : `${rank}위`;
+  return rank === null ? '-' : `${rank}위`;
 }
 
 export function deltaLabel(delta: number | null): string {

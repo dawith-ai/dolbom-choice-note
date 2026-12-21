@@ -180,10 +180,10 @@ export async function renderRegion(root: HTMLElement, categoryKey: string, slug:
             'span',
             {
               class: `ai-chip${on ? ' on' : ''}`,
-              title: `${m.name} — 이번 주 ${on ? `${pm?.rankWeek}위` : '미언급'} · 4주 ${pm?.mentions4w ?? 0}/${pm?.trials4w ?? 0}회`,
+              title: `${m.name}: 이번 주 ${on ? `${pm?.rankWeek}위` : '미언급'} · 4주 ${pm?.mentions4w ?? 0}/${pm?.trials4w ?? 0}회`,
             },
             h('span', { class: 'ai-chip-name', text: modelShort(m.id, m.name) }),
-            h('b', { text: on ? `${pm?.rankWeek}위` : '–' }),
+            h('b', { text: on ? `${pm?.rankWeek}위` : '-' }),
           );
         }),
       ),
@@ -202,7 +202,7 @@ export async function renderRegion(root: HTMLElement, categoryKey: string, slug:
             'div',
             { class: `week-cell${w.weekStart === note.weekStart ? ' now' : ''}${w.inTop10 ? '' : ' out'}` },
             h('span', { class: 'week-cell-label', text: w.weekStart.slice(5) }),
-            h('b', { text: w.aiCount === null ? '–' : `${w.aiCount}곳` }),
+            h('b', { text: w.aiCount === null ? '-' : `${w.aiCount}곳` }),
             h('small', { text: w.inTop10 ? (w.avgRank === null ? ' ' : `평균 ${w.avgRank}위`) : '순위 밖' }),
           ),
         ),
@@ -240,7 +240,7 @@ export async function renderRegion(root: HTMLElement, categoryKey: string, slug:
         h('p', { class: 'print-question', text: `“${note.question.text}”` }),
         h('p', {
           class: 'print-meta',
-          text: `측정 주 ${note.weekStart} (${weekRangeText(meta.weekStart, meta.weekEnd)}) · 출처: GenRank.com · 방법론 v${note.methodologyVersion ?? '–'}`,
+          text: `측정 주 ${note.weekStart} (${weekRangeText(meta.weekStart, meta.weekEnd)}) · 출처: GenRank.com · 방법론 v${note.methodologyVersion ?? '-'}`,
         }),
       ),
       h(
@@ -333,13 +333,13 @@ export async function renderRegion(root: HTMLElement, categoryKey: string, slug:
               const text = buildNoteText(note, pickedCandidates(), stored.checks, stored.memos);
               const ok = await copyText(text);
               if (ok) {
-                toast('노트를 복사했어요 — 메모장·가족 단체방에 붙여 넣어 보세요');
+                toast('노트를 복사했어요. 메모장·가족 단체방에 붙여 넣어 보세요');
               } else {
                 previewOpen = true;
                 previewDetails.open = true;
                 previewPre.textContent = text;
                 selectNodeText(previewPre);
-                toast('복사에 실패했어요. 미리보기 글을 선택해 두었어요 — Ctrl+C로 복사해 주세요');
+                toast('복사에 실패했어요. 미리보기 글을 선택해 두었어요. Ctrl+C로 복사해 주세요');
               }
             },
           },

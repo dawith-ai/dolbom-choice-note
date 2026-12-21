@@ -11,7 +11,7 @@ function nearbyChip(item: NearbyRegion, categoryKey: string): HTMLElement {
     {
       class: 'region-chip nearby-chip',
       href: `#/r/${encodeURIComponent(categoryKey)}/${encodeURIComponent(r.slug)}`,
-      'aria-label': `${r.name} (${item.relation}) — ${sub}`,
+      'aria-label': `${r.name} (${item.relation}) · ${sub}`,
     },
     h(
       'span',
@@ -124,7 +124,7 @@ export function renderUnmeasuredRegionPage(
         'div',
         { class: 'week-stamp' },
         h('span', { class: 'week-chip', text: `측정 주 ${meta.weekStart}` }),
-        h('span', { class: 'week-range', text: `${weekRangeText(meta.weekStart, meta.weekEnd)} · 방법론 v${meta.methodologyVersion ?? '–'}` }),
+        h('span', { class: 'week-range', text: `${weekRangeText(meta.weekStart, meta.weekEnd)} · 방법론 v${meta.methodologyVersion ?? '-'}` }),
         h('span', { class: 'source-chip', text: '출처: GenRank.com' }),
       ),
       staleBanner(meta),

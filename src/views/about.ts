@@ -30,7 +30,7 @@ export async function renderAbout(root: HTMLElement): Promise<void> {
         'ul',
         { class: 'about-list' },
         h('li', null, h('strong', { text: '출처' }), ': GenRank.com (', h('a', { href: meta.sourceUrl, target: '_blank', rel: 'noopener noreferrer', text: 'genrank.com' }), ') 한국 인덱스 · API ', meta.apiVersion),
-        h('li', null, h('strong', { text: '측정 주' }), `: ${meta.weekStart} (${weekRangeText(meta.weekStart, meta.weekEnd)}, 일요일 00:00 KST 시작) · 방법론 v${meta.methodologyVersion ?? '–'}`),
+        h('li', null, h('strong', { text: '측정 주' }), `: ${meta.weekStart} (${weekRangeText(meta.weekStart, meta.weekEnd)}, 일요일 00:00 KST 시작) · 방법론 v${meta.methodologyVersion ?? '-'}`),
         h('li', null, h('strong', { text: '갱신' }), ': 매주 월요일 09:00(KST)에 자동 수집된 스냅샷을 커밋해요. 스냅샷은 지난주 일요일 측정일을 피해 수집해요.'),
         h('li', null, h('strong', { text: '브라우저' }), ': 화면은 커밋된 정적 JSON만 읽어요. API 키는 서버(수집 스크립트)에만 있고 화면·저장소에는 없어요.'),
         h('li', null, h('strong', { text: '수집 범위' }), `: 돌봄 지역 질문 ${meta.regionCount}개(지역×업종) · 업종 ${meta.categories.length}개. GenRank 인덱스 전체를 다시 배포하지 않고, 선택한 돌봄 업종의 상위 결과만 보여줘요.`),
@@ -45,7 +45,7 @@ export async function renderAbout(root: HTMLElement): Promise<void> {
       h(
         'dl',
         { class: 'glossary' },
-        h('dt', { text: '합의 수 — 이번 주 N곳' }),
+        h('dt', { text: '합의 수: 이번 주 N곳' }),
         h('dd', { text: '이번 주 지역 질문에 대한 AI 패널 6개 서비스의 답변 중, 그 기관을 직접 언급한 서비스의 수예요. 6곳 모두면 ‘만장일치’예요. 의료 품질 점수가 아니에요.' }),
         h('dt', { text: '4주 언급률' }),
         h('dd', { text: '최근 4주 동안 현재 AI 패널 6곳이 각각 이 질문에 답한 24번의 기회 중, 이 기관이 언급된 비율이에요(GenRank가 공개한 trials·mentions를 더해서 계산). 4주 창 안에 이미 은퇴한 AI 서비스가 측정된 주의 값은 현재 패널 기준으로 제외해요.' }),
@@ -81,14 +81,14 @@ export async function renderAbout(root: HTMLElement): Promise<void> {
       h(
         'ul',
         { class: 'about-list' },
-        ...meta.categories.map((c) => h('li', null, h('strong', { text: c.shortName }), `: 지역 질문 ${c.regionCount}개 지역 · 전국 질문 ${c.nationalQuestionCount}개 · 브랜드 ${c.brandCount ?? '–'}곳`)),
+        ...meta.categories.map((c) => h('li', null, h('strong', { text: c.shortName }), `: 지역 질문 ${c.regionCount}개 지역 · 전국 질문 ${c.nationalQuestionCount}개 · 브랜드 ${c.brandCount ?? '-'}곳`)),
       ),
       meta.nationalOnly.length
         ? h(
             'div',
             null,
             h('p', { class: 'muted small', text: '같은 돌봄 계열이지만 GenRank 한국 인덱스에 지역별 질문이 아직 없는 업종이에요. 이 노트에서는 지역별 노트를 만들지 않아요.' }),
-            h('ul', { class: 'about-list' }, ...meta.nationalOnly.map((n) => h('li', null, h('strong', { text: n.name }), `: 전국 질문 ${n.nationalQuestions ?? '–'}개 · 지역 질문 ${n.regionalQuestions ?? 0}개 · ${n.note}`))),
+            h('ul', { class: 'about-list' }, ...meta.nationalOnly.map((n) => h('li', null, h('strong', { text: n.name }), `: 전국 질문 ${n.nationalQuestions ?? '-'}개 · 지역 질문 ${n.regionalQuestions ?? 0}개 · ${n.note}`))),
           )
         : null,
     ),

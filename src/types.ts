@@ -1,4 +1,4 @@
-// Snapshot data shapes — written by scripts/snapshot.mjs into public/data.
+// Snapshot data shapes: written by scripts/snapshot.mjs into public/data.
 // Generated from the official GenRank.com API v2 (Korean index).
 
 export interface ModelInfo {

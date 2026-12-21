@@ -1,5 +1,5 @@
 // Static snapshot loader. The website only reads JSON files committed to
-// public/data — it never calls the GenRank API and never holds the API key.
+// public/data: it never calls the GenRank API and never holds the API key.
 
 import type { CategorySnapshot, Meta, RegionNote } from './types';
 

@@ -1,5 +1,5 @@
 // Static, curated copy: phone-call checklists and the plain-language about text.
-// None of the numbers here come from this file — every figure on the site is
+// None of the numbers here come from this file: every figure on the site is
 // rendered from the weekly GenRank snapshot JSON.
 
 import type { Candidate, ModelInfo, RegionNote } from './types';
@@ -144,7 +144,7 @@ export function saveNote(note: RegionNote, value: StoredNote): void {
   try {
     localStorage.setItem(storageKey(note), JSON.stringify(value));
   } catch {
-    /* private mode or storage full — the note still works for this visit */
+    /* private mode or storage full: the note still works for this visit */
   }
 }
 
@@ -156,7 +156,7 @@ export function candidateLine(c: Candidate, index: number, modelCount = 6, model
   const rate = c.mentionRate4w === null ? '' : ` · 4주 언급률 ${fmtPct(c.mentionRate4w)}(${c.mentions4w}/${c.trials4w})`;
   const rank = c.meanRank4w === null ? '' : ` · 4주 평균 ${fmtRank(c.meanRank4w)}`;
   const weekRank = c.avgRankWeek === null ? '' : ` · 이번 주 평균 ${fmtRank(c.avgRankWeek)}`;
-  const lines = [`${index + 1}. ${c.name} — ${ai}${rate}${rank}${weekRank}`];
+  const lines = [`${index + 1}. ${c.name}: ${ai}${rate}${rank}${weekRank}`];
   if (memo.trim()) lines.push(`   메모: ${memo.trim()}`);
   return lines.join('\n');
 }

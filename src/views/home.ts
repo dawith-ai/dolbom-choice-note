@@ -167,7 +167,7 @@ export async function renderHome(root: HTMLElement): Promise<void> {
           'div',
           { class: 'week-stamp' },
           h('span', { class: 'week-chip', text: `측정 주 ${meta.weekStart}` }),
-          h('span', { class: 'week-range', text: `${weekRangeText(meta.weekStart, meta.weekEnd)} · 방법론 v${meta.methodologyVersion ?? '–'}` }),
+          h('span', { class: 'week-range', text: `${weekRangeText(meta.weekStart, meta.weekEnd)} · 방법론 v${meta.methodologyVersion ?? '-'}` }),
           h('span', { class: 'source-chip', text: '출처: GenRank.com' }),
         ),
         staleBanner(meta),
@@ -326,7 +326,7 @@ export async function renderHome(root: HTMLElement): Promise<void> {
           h(
             'p',
             { class: 'muted small' },
-            `전국 기준 ${cat.name} 상위 3곳: ${cat.leaders.map((l) => l.name).join(', ') || '–'}. 이번 주 AI가 인용한 출처와 4주 순위 변화를 전국 단위로 볼 수 있어요.`,
+            `전국 기준 ${cat.name} 상위 3곳: ${cat.leaders.map((l) => l.name).join(', ') || '-'}. 이번 주 AI가 인용한 출처와 4주 순위 변화를 전국 단위로 볼 수 있어요.`,
           ),
           h(
             'a',
