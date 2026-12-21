@@ -157,11 +157,12 @@ export async function renderHome(root: HTMLElement): Promise<void> {
           h('span', { class: 'brand' }, brandMark(), h('span', { class: 'brand-name', text: '돌봄 선택 노트' })),
           h('a', { class: 'quiet-link', href: '#/about', text: '방법론·안내' }),
         ),
+        h('p', { class: 'hero-target', text: '부모님 요양·출산 돌봄을 처음 알아보는 40~50대 보호자를 위한 상담 전 비교 노트' }),
         h('h1', { class: 'hero-title' }, '우리 지역 요양·돌봄,', h('br'), 'AI 6곳이 같은 곳을 말하나'),
         h(
           'p',
           { class: 'hero-lede' },
-          '부모님의 요양원·요양병원을 처음 알아보는 자녀가, 광고 대신 AI 6곳의 지역 답변에서 겹쳐 언급된 곳을 확인하고 상담 전 후보 3곳을 정리할 때 여는 노트예요.',
+          '광고·지인 소개에 의존하지 않고, 전화 상담 전에 후보 3곳과 물어볼 질문을 추립니다. AI 6곳이 우리 지역에서 겹쳐 언급한 기관과 합의 수를 확인하고, 장기요양 예상 본인부담금까지 노트에 적어 가족과 나누세요.',
         ),
         h(
           'div',

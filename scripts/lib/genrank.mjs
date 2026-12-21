@@ -165,12 +165,12 @@ export class GenrankClient {
         if (attempt > 5) throw new GenrankError(`HTTP ${res.status}: ${payload?.error ?? ''}`, res.status, payload?.code ?? 'HTTP');
         const retryAfter = Number(payload?.retry_after_seconds ?? res.headers.get('retry-after') ?? 0);
         const waitMs = Math.max(1, Math.ceil(retryAfter || 5)) * 1000 + 1500;
-        this.log(`  ${res.status} ${payload?.code ?? ''} — waiting ${Math.round(waitMs / 1000)}s`);
+        this.log(`  ${res.status} ${payload?.code ?? ''} · waiting ${Math.round(waitMs / 1000)}s`);
         await sleep(waitMs);
         continue;
       }
 
-      // 400 / 401 / 403 / 404 / 410 / 500 — not retryable
+      // 400 / 401 / 403 / 404 / 410 / 500 · not retryable
       throw new GenrankError(`HTTP ${res.status} ${payload?.code ?? ''}: ${payload?.error ?? ''}`.trim(), res.status, payload?.code ?? 'HTTP');
     }
   }

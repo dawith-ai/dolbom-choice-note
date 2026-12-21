@@ -1,4 +1,4 @@
-// 돌봄 선택 노트 — snapshot collection configuration.
+// 돌봄 선택 노트 · snapshot collection configuration.
 // All figures come from the official GenRank.com API v2 (Korean index).
 
 export const API_BASE = 'https://www.genrank.com/api/v2';

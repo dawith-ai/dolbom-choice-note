@@ -17,6 +17,11 @@ import { buildNoteText, checklistFor, copyText, loadNote, saveNote, selectNodeTe
 import { siteFooter, staleBanner, topBar, notFoundView } from './common';
 import { guideForSlug, nearbyRegionsInCategory } from '../regionGuide';
 import { nearbyChips, renderUnmeasuredRegionPage } from './guide';
+import { badgeRow } from './badge';
+import { compareCard } from './compareCard';
+import { ltcCard } from './ltcCard';
+import { rawResponsesCard } from './rawCard';
+import { ltcSummaryLines, supportsLtc, type LtcInput } from '../ltcRates';
 
 function safeUrl(url: string | null): string | null {
   if (!url) return null;
@@ -65,6 +70,13 @@ export async function renderRegion(root: HTMLElement, categoryKey: string, slug:
   const models: ModelInfo[] = [...note.models].sort((a, b) => b.weight - a.weight);
   const byId = new Map(note.candidates.map((c) => [c.id, c]));
   let stored: StoredNote = loadNote(note, validCheckIds);
+  const defaultLtc: LtcInput = {
+    grade: '3',
+    careType: note.category === 'services-care-homecare' ? 'home' : 'facility',
+    reduction: 'none',
+  };
+  let ltcInput: LtcInput = stored.ltc ?? defaultLtc;
+  const noteLtc = (): LtcInput | null => (supportsLtc(note.category) ? ltcInput : null);
   let notice = '';
   let othersOpen = false;
   let previewOpen = false;
@@ -163,6 +175,7 @@ export async function renderRegion(root: HTMLElement, categoryKey: string, slug:
           text: picked ? '담김 ✓' : '+ 담기',
         }),
       ),
+      badgeRow(c, models.length),
       h(
         'div',
         { class: 'consensus-row' },
@@ -215,7 +228,7 @@ export async function renderRegion(root: HTMLElement, categoryKey: string, slug:
     const slots: (Candidate | undefined)[] = [0, 1, 2].map((i) => picked[i]);
 
     const previewPre = h('pre', { tabindex: '-1' });
-    previewPre.textContent = buildNoteText(note, picked, stored.checks, stored.memos);
+    previewPre.textContent = buildNoteText(note, picked, stored.checks, stored.memos, noteLtc());
     const previewDetails = h(
       'details',
       { class: 'note-preview', open: previewOpen || undefined },
@@ -279,7 +292,7 @@ export async function renderRegion(root: HTMLElement, categoryKey: string, slug:
             if (value.trim()) stored.memos[c.id] = value;
             else delete stored.memos[c.id];
             memoPrint.textContent = value.trim() ? `메모: ${value.trim()}` : '';
-            previewPre.textContent = buildNoteText(note, pickedCandidates(), stored.checks, stored.memos);
+            previewPre.textContent = buildNoteText(note, pickedCandidates(), stored.checks, stored.memos, noteLtc());
             persist();
           });
           return h(
@@ -319,6 +332,15 @@ export async function renderRegion(root: HTMLElement, categoryKey: string, slug:
             text: '추천 3곳으로 채우기',
           })
         : null,
+      supportsLtc(note.category)
+        ? h(
+            'div',
+            { class: 'print-only print-ltc' },
+            ...ltcSummaryLines(ltcInput).map((line, i) =>
+              h('p', { class: i === 0 ? 'print-ltc-title' : 'print-ltc-line', text: line }),
+            ),
+          )
+        : null,
       notice ? h('p', { class: 'notice', role: 'status', text: notice }) : null,
       h(
         'div',
@@ -330,7 +352,7 @@ export async function renderRegion(root: HTMLElement, categoryKey: string, slug:
             type: 'button',
             'data-focus-key': 'copy-note',
             onclick: async () => {
-              const text = buildNoteText(note, pickedCandidates(), stored.checks, stored.memos);
+              const text = buildNoteText(note, pickedCandidates(), stored.checks, stored.memos, noteLtc());
               const ok = await copyText(text);
               if (ok) {
                 toast('노트를 복사했어요. 메모장·가족 단체방에 붙여 넣어 보세요');
@@ -585,9 +607,21 @@ export async function renderRegion(root: HTMLElement, categoryKey: string, slug:
     main.appendChild(consensus);
 
     main.appendChild(buildNoteCard());
+    main.appendChild(compareCard(pickedCandidates(), models));
+    if (supportsLtc(note.category)) {
+      main.appendChild(
+        ltcCard(ltcInput, (next) => {
+          ltcInput = next;
+          stored.ltc = next;
+          persist();
+          paint();
+        }),
+      );
+    }
     main.appendChild(moversCard());
     const othersNode = othersCard();
     if (othersNode) main.appendChild(othersNode);
+    main.appendChild(rawResponsesCard(note));
     main.appendChild(citationsCard());
     main.appendChild(checklistCard());
     const nearbyNode = nearbyCard();

@@ -74,27 +74,51 @@ export function siteFooter(meta: Meta, options: { questionUrl?: string; extraSou
 export function loadingView(message = '불러오는 중…'): HTMLElement {
   return h(
     'div',
-    { class: 'page' },
+    { class: 'page loading-page' },
     h(
       'div',
-      { class: 'state-card', role: 'status' },
+      { class: 'state-card skeleton-card', role: 'status', 'aria-live': 'polite', 'aria-busy': 'true' },
       h('span', { class: 'spinner', 'aria-hidden': 'true' }),
-      h('p', { text: message }),
+      h('p', { class: 'loading-message', text: message }),
+      h(
+        'div',
+        { class: 'skeleton-list', 'aria-hidden': 'true' },
+        h('span', { class: 'skeleton skeleton-title' }),
+        h('span', { class: 'skeleton skeleton-line' }),
+        h('span', { class: 'skeleton skeleton-line short' }),
+        h('span', { class: 'skeleton skeleton-block' }),
+        h('span', { class: 'skeleton skeleton-block' }),
+        h('span', { class: 'skeleton skeleton-line' }),
+      ),
+      h('p', {
+        class: 'delay-banner',
+        role: 'status',
+        hidden: true,
+        text: '응답이 조금 늦어지고 있어요. 네트워크 상태를 확인하면서 잠시만 더 기다려 주세요.',
+      }),
     ),
   );
 }
 
-export function errorView(message: string, onRetry: () => void): HTMLElement {
+export function errorView(message: string, onRetry: () => void, detail = '', kind = 'error'): HTMLElement {
   return h(
     'div',
-    { class: 'page' },
+    { class: 'page error-page' },
     h(
       'div',
-      { class: 'state-card', role: 'alert' },
+      { class: 'state-card error-card', role: 'alert', 'data-error-kind': kind },
       h('p', { class: 'state-title', text: '화면을 불러오지 못했어요' }),
       h('p', { class: 'muted', text: message }),
-      h('button', { class: 'btn btn-primary', type: 'button', onclick: onRetry, text: '다시 시도' }),
+      detail ? h('p', { class: 'muted small error-detail', text: detail }) : null,
+      h('button', {
+        class: 'btn btn-primary',
+        type: 'button',
+        'data-focus-key': 'retry',
+        onclick: onRetry,
+        text: '다시 시도',
+      }),
       h('a', { class: 'btn btn-ghost', href: '#/', text: '처음으로' }),
+      h('p', { class: 'muted small', text: '잠시 뒤에도 그대로면 브라우저를 새로고침하거나 잠시 후 다시 열어 주세요.' }),
     ),
   );
 }

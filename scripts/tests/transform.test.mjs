@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildMeta, consensusTier, summarizeCategory, summarizeRegion, weekRange } from '../lib/transform.mjs';
+import { buildMeta, cleanDashes, consensusTier, summarizeCategory, summarizeRegion, weekRange } from '../lib/transform.mjs';
 
 const M = {
   gpt: 'openai/gpt-6-luna',
@@ -34,12 +34,12 @@ function regionResults() {
     methodology_version: '7.2',
     models,
     responses: [
-      { model_id: M.gpt, status: 'ok', entities: [{ ...E1, rank: 1 }, { ...E2, rank: 2 }], citations: [{ url: 'https://blog.naver.com/x/1', domain: 'blog.naver.com', title: '블로그', type: 'portal' }] },
-      { model_id: M.claude, status: 'ok', entities: [{ ...E2, rank: 1 }, { ...E1, rank: 2 }, { ...E3, rank: 3 }], citations: [{ url: 'https://blog.naver.com/y/2', domain: 'blog.naver.com', title: '블로그2', type: 'portal' }, { url: 'https://www.hira.or.kr/a', domain: 'hira.or.kr', title: '심평원', type: 'public' }] },
-      { model_id: M.gemini, status: 'ok', entities: [{ ...E1, rank: 1 }], citations: [{ url: 'https://blog.naver.com/z/3', domain: 'blog.naver.com', title: '블로그3', type: 'portal' }] },
-      { model_id: M.google, status: 'ok', entities: [{ ...E4, rank: 1 }, { ...E1, rank: 3 }], citations: [{ url: 'https://www.hira.or.kr/b', domain: 'hira.or.kr', title: '심평원2', type: 'public' }] },
-      { model_id: M.naverBrief, status: 'ok', entities: [{ ...E2, rank: 1 }], citations: [] },
-      { model_id: M.naverTab, status: 'failed', entities: [], citations: [] },
+      { model_id: M.gpt, status: 'ok', measured_at: '2026-12-20T01:02:00Z', week_start: WEEK, route: 'api', response_text: '강남 요양병원 추천 — 1. 메디움강남요양병원 2. 청담힐요양병원', entities: [{ ...E1, rank: 1 }, { ...E2, rank: 2 }], citations: [{ url: 'https://blog.naver.com/x/1', domain: 'blog.naver.com', title: '블로그', type: 'portal' }] },
+      { model_id: M.claude, status: 'ok', measured_at: '2026-12-20T01:03:00Z', week_start: WEEK, route: 'api', response_text: '청담힐요양병원, 메디움강남요양병원, 포레스트요양병원 순으로 납습니다.', entities: [{ ...E2, rank: 1 }, { ...E1, rank: 2 }, { ...E3, rank: 3 }], citations: [{ url: 'https://blog.naver.com/y/2', domain: 'blog.naver.com', title: '블로그2', type: 'portal' }, { url: 'https://www.hira.or.kr/a', domain: 'hira.or.kr', title: '심평원', type: 'public' }] },
+      { model_id: M.gemini, status: 'ok', measured_at: '2026-12-20T01:04:00Z', week_start: WEEK, route: 'api', response_text: '메디움강남요양병원을 우선 살펴보세요.', entities: [{ ...E1, rank: 1 }], citations: [{ url: 'https://blog.naver.com/z/3', domain: 'blog.naver.com', title: '블로그3', type: 'portal' }] },
+      { model_id: M.google, status: 'ok', measured_at: '2026-12-20T01:05:00Z', week_start: WEEK, route: 'serp', response_text: '네이처요양병원과 메디움강남요양병원이 언급됩니다.', entities: [{ ...E4, rank: 1 }, { ...E1, rank: 3 }], citations: [{ url: 'https://www.hira.or.kr/b', domain: 'hira.or.kr', title: '심평원2', type: 'public' }] },
+      { model_id: M.naverBrief, status: 'ok', measured_at: '2026-12-20T01:06:00Z', week_start: WEEK, route: 'serp', response_text: '청담힐요양병원이 추천됩니다.', entities: [{ ...E2, rank: 1 }], citations: [] },
+      { model_id: M.naverTab, status: 'failed', measured_at: '2026-12-20T01:07:00Z', week_start: WEEK, route: 'serp', response_text: '', entities: [], citations: [] },
     ],
     cells_4w: {
       from_week: '2026-11-29',
@@ -188,6 +188,57 @@ test('summarizeRegion derives agreement, 4-week stats, history and citations', (
   assert.deepEqual(note.movers.up.map((m) => m.id), ['e1']);
   assert.deepEqual(note.movers.newToTop10.map((m) => m.id).sort(), ['e3', 'e4']);
   assert.equal(note.responsesSummary.find((r) => r.modelId === M.naverTab).status, 'failed');
+});
+
+test('cleanDashes removes em/en dash and horizontal bar from displayed text', () => {
+  assert.equal(cleanDashes('메디움강남요양병원 — 1위'), '메디움강남요양병원 · 1위');
+  assert.equal(cleanDashes('A – B ― C'), 'A · B · C');
+  assert.equal(cleanDashes('대시 없음: 1위'), '대시 없음: 1위');
+  assert.equal(cleanDashes(null), null);
+});
+
+test('same-week raw responses match the derived agreement count and per-model ranks', () => {
+  const note = summarizeRegion({
+    categoryKey: 'services-care-senior',
+    region,
+    questionItem,
+    results: regionResults(),
+    history: regionHistory(),
+  });
+
+  assert.equal(note.responses.length, 6);
+  assert.ok(note.responses.every((r) => r.weekStart === WEEK), '모든 원문 응답이 같은 측정 주');
+  const gpt = note.responses.find((r) => r.modelId === M.gpt);
+  assert.equal(gpt.status, 'ok');
+  assert.equal(gpt.measuredAt, '2026-12-20T01:02:00Z');
+  assert.equal(gpt.text, '강남 요양병원 추천 · 1. 메디움강남요양병원 2. 청담힐요양병원', '원문 줄표를 가운뎃점으로 표시');
+  assert.deepEqual(gpt.entities.map((e) => [e.id, e.rank]), [['e1', 1], ['e2', 2]]);
+  assert.equal(gpt.citations[0].url, 'https://blog.naver.com/x/1');
+  assert.equal(note.responses.find((r) => r.modelId === M.naverTab).text, '');
+
+  // 화면의 합의 수 = 같은 주 원문 응답에서 다시 센 수 (후보 전수)
+  for (const c of note.candidates) {
+    const counted = note.responses.filter((r) => r.status === 'ok' && r.entities.some((e) => e.id === c.id)).length;
+    assert.equal(counted, c.aiCountWeek, `${c.name}: 원문 응답에서 다시 센 수가 화면 합의 수와 같아야 함`);
+  }
+  // AI별 이번 주 순위 = 그 모델의 원문 언급 중 가장 앞 순위
+  for (const c of note.candidates) {
+    for (const m of note.models) {
+      const ranks = note.responses
+        .filter((r) => r.modelId === m.id && r.status === 'ok')
+        .flatMap((r) => r.entities.filter((e) => e.id === c.id && e.rank !== null).map((e) => e.rank));
+      const expected = ranks.length ? Math.min(...ranks) : null;
+      const pm = c.perModel.find((p) => p.modelId === m.id);
+      assert.equal(pm.rankWeek, expected, `${c.name} · ${m.id} 순위`);
+    }
+  }
+  // 응답 요약은 같은 원문 목록에서 나온다
+  for (const s of note.responsesSummary) {
+    const raw = note.responses.find((r) => r.modelId === s.modelId);
+    assert.equal(s.status, raw.status);
+    assert.equal(s.entityCount, raw.entities.length);
+    assert.equal(s.citationCount, raw.citations.length);
+  }
 });
 
 const categoryQuestions = {

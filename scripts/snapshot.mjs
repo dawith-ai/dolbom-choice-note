@@ -143,7 +143,7 @@ async function main() {
       const qRes = await client.get(`/categories/${category.key}/questions`, { language: 'ko', region_id: r.id, limit: 200 });
       const questionItem = (qRes.questions ?? []).find((q) => q.status === 'active') ?? null;
       if (!questionItem) {
-        log(`  ${info.fullName}: 지역 질문 없음 — 건너뜀`);
+        log(`  ${info.fullName}: 지역 질문 없음 · 건너뜀`);
         continue;
       }
       const results = await client.get(`/questions/${questionItem.slug}/results`, { language: 'ko', region_id: r.id });
@@ -204,7 +204,7 @@ main()
   .then((code) => process.exit(code))
   .catch((error) => {
     if (error instanceof BudgetExceeded) {
-      log(`\n시간 예산 도달 — 다음 실행에서 캐시된 응답을 건너뛰고 이어서 수집합니다. (${error.message})`);
+      log(`\n시간 예산 도달 · 다음 실행에서 캐시된 응답을 건너뛰고 이어서 수집합니다. (${error.message})`);
       process.exit(75);
     }
     console.error(`스냅샷 실패: ${error.message}`);

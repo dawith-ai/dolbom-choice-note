@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Playwright E2E tests for 돌봄 선택 노트 — 데스크톱(1440×900)와 모바일(375×812).
+// Playwright E2E tests for 돌봄 선택 노트 · 데스크톱(1440×900)와 모바일(375×812).
 //
 // 실행:
 //   npm run build && npm run test:e2e
@@ -194,6 +194,20 @@ async function runDesktop(browser, base) {
     await capture(page, 'home');
   });
 
+  await step('홈: 첫 화면 히어로에 대상·상황 안내 (접지 않고 보임)', async () => {
+    await go(page, base, '');
+    await page.waitForSelector('.hero-title');
+    const target = (await page.textContent('.hero-target')).trim();
+    assert.ok(target.includes('40~50대') && target.includes('보호자') && target.includes('상담 전 비교 노트'), `히어로 대상 문구: ${target}`);
+    const lede = (await page.textContent('.hero-lede')).trim();
+    assert.ok(lede.includes('광고·지인 소개') && lede.includes('후보 3곳') && lede.includes('질문'), `히어로 상황 문구: ${lede}`);
+    const box = await page.locator('.hero-target').boundingBox();
+    assert.ok(box && box.y >= 0 && box.y + box.height < 900, `히어로 대상 문구가 첫 화면 안에 있어야 함 (y=${box?.y})`);
+    const titleBox = await page.locator('.hero-title').boundingBox();
+    assert.ok(titleBox && titleBox.y < 900, '제목도 첫 화면 안');
+    assert.ok(box.y < titleBox.y, '대상 문구가 제목 위에 있어야 함');
+  });
+
   await step('홈 검색: 측정 지역 필터·띄어쓰기·동 이름(일산→고양시)', async () => {
     await page.fill('.search-input', '강남');
     await page.waitForSelector('.region-chip');
@@ -290,6 +304,40 @@ async function runDesktop(browser, base) {
     await capture(page, 'region-gangnam');
   });
 
+  await step('지역 노트: 구분 뱃지 (AI 6곳 연속 언급·신규 진입·단독 언급)', async () => {
+    await go(page, base, '#/r/services-care-senior/seoul-gangnam');
+    await page.waitForSelector('.consensus-card');
+    const firstBadges = (await page.locator('.candidate').first().locator('.badge').allTextContents()).map((t) => t.trim());
+    const streak = (() => {
+      let n = 0;
+      for (let i = bankTop[0].weekly.length - 1; i >= 0; i -= 1) {
+        if (bankTop[0].weekly[i].aiCount === bankNote.models.length) n += 1;
+        else break;
+      }
+      return n;
+    })();
+    assert.ok(streak >= 2, '강남 1위는 6곳 연속 언급 후보');
+    assert.ok(firstBadges.some((t) => t.includes(`AI ${bankNote.models.length}곳 연속 언급 ${streak}주`)), `강남 1위 뱃지: ${firstBadges}`);
+    assert.ok(await page.locator('.candidate .badge[data-badge="all-streak"]').count() >= 1);
+
+    await go(page, base, '#/r/services-care-postpartum/seoul-gangnam');
+    await page.waitForSelector('.consensus-card');
+    const newBadge = page.locator('.candidate:has(.badge-new)').first();
+    assert.equal((await newBadge.locator('.badge-new').textContent()).trim(), '신규 진입');
+    assert.equal((await newBadge.locator('.cand-name').textContent()).trim(), '청담 마리더블레스');
+    assert.match(await newBadge.locator('.badge-new').getAttribute('title'), /지난주에는 상위 10곳 밖/);
+
+    await go(page, base, '#/r/services-care-postpartum/yeosu');
+    await page.waitForSelector('.consensus-card');
+    assert.equal((await page.locator('.candidate .badge-single').first().textContent()).trim(), '단독 언급');
+    assert.match(await page.locator('.candidate .badge-single').first().getAttribute('title'), /1곳만/);
+    await noOverflow(page, '단독 언급 뱃지');
+
+    // 다음 단계(강남 새로고침 유지)를 위해 강남 노트로 돌아간다
+    await go(page, base, '#/r/services-care-senior/seoul-gangnam');
+    await page.waitForSelector('.consensus-card');
+  });
+
   await step('지역 노트: 직접 주소 새로고침 유지', async () => {
     await page.reload({ waitUntil: 'networkidle' });
     await page.waitForSelector('.consensus-card');
@@ -333,7 +381,7 @@ async function runDesktop(browser, base) {
   });
 
   await step('지역 노트: 4곳째 담기 제한·전체 빼기 유지·추천 3곳 복원', async () => {
-    // 현재 3곳 담김 상태 — 아직 안 담긴 상위 후보(2번째)를 누르면 제한 안내
+    // 현재 3곳 담김 상태 · 아직 안 담긴 상위 후보(2번째)를 누르면 제한 안내
     const removed = bankTop[1];
     await page.locator(`[data-focus-key="pick-${removed.id}"]`).click();
     await page.waitForSelector('.notice');
@@ -374,6 +422,138 @@ async function runDesktop(browser, base) {
     await page.waitForSelector('.consensus-card');
   });
 
+  await step('지역 노트: 후보 1:1 비교 카드 (2~3곳 나란히 비교·앞선 값 표시)', async () => {
+    await go(page, base, '#/r/services-care-senior/seoul-gangnam');
+    await page.waitForSelector('.consensus-card');
+    await page.waitForSelector('.compare-table');
+    assert.equal(await page.locator('.compare-table thead th').count(), 4, '항목 열 + 후보 3곳');
+    assert.deepEqual(
+      (await page.locator('.compare-table thead .compare-name').allTextContents()).map((t) => t.trim()),
+      bankTop.map((c) => c.name),
+    );
+    assert.ok((await page.locator('.compare-table tbody tr').count()) >= 8, '비교 행 수');
+    const row = (label) => page.locator('.compare-table tbody tr').filter({ has: page.locator('th', { hasText: label }) });
+    const aiRow = await row('이번 주 언급 AI').locator('td b').allTextContents();
+    assert.deepEqual(aiRow.map((t) => t.trim()), bankTop.map((c) => `AI ${bankNote.models.length}곳 중 ${c.aiCountWeek}곳`));
+    const rateRow = await row('4주 언급률').locator('td b').allTextContents();
+    assert.deepEqual(rateRow.map((t) => t.trim()), bankTop.map((c) => `${Math.round(c.mentionRate4w * 100)}%`));
+    assert.ok((await page.locator('.compare-table td.best').count()) >= 1, '앞선 값 강조');
+    assert.ok((await page.locator('.compare-table .badge').count()) >= 1, '비교 표 안의 뱃지');
+    await noOverflow(page, '1:1 비교 카드');
+    await page.locator('.compare-card').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(100);
+    await capture(page, 'compare-card');
+
+    // 1곳만 남으면 비교 안내만 보여 줌
+    await page.locator('.slot.filled .slot-remove').first().click();
+    await page.locator('.slot.filled .slot-remove').first().click();
+    await page.waitForSelector('.compare-hint');
+    assert.equal(await page.locator('.compare-table').count(), 0);
+    assert.match(await page.textContent('.compare-hint'), /2곳 이상/);
+
+    await page.locator('[data-focus-key="reset-picks"]').click();
+    await page.waitForSelector('.compare-table');
+    assert.equal(await page.locator('.slot.filled').count(), 3);
+  });
+
+  await step('지역 노트: 장기요양 본인부담금 간이 계산기 (등급·입소/방문·감경·저장)', async () => {
+    await go(page, base, '#/r/services-care-senior/seoul-gangnam');
+    await page.waitForSelector('.ltc-card');
+    const amount = async () => (await page.locator('.ltc-amount').textContent()).trim();
+    const waitAmount = (text) => page.waitForFunction((t) => document.querySelector('.ltc-amount')?.textContent?.trim() === t, text);
+    // 기본: 3등급 시설 입소 81,540 × 30일 × 20% = 489,240원
+    assert.equal(await amount(), '489,240원');
+    assert.equal(await page.locator('.ltc-amount').getAttribute('data-ltc-copay'), '489240');
+    assert.equal(await page.locator('.ltc-breakdown b').getAttribute('data-ltc-base'), '2446200');
+    assert.match(await page.textContent('.ltc-card'), /3~5등급은 등급판정위원회/);
+    assert.match(await page.textContent('.ltc-card'), /식사재료비\(식대\)/);
+    assert.match(await page.textContent('.ltc-card'), /상급침실/);
+
+    // 1등급 시설 → 93,070 × 30 × 20% = 558,420원
+    await page.selectOption('#ltc-grade', '1');
+    await waitAmount('558,420원');
+    // 1등급 재가 방문 → 2,512,900 × 15% = 376,935원
+    await page.selectOption('#ltc-type', 'home');
+    await waitAmount('376,935원');
+    assert.match(await page.textContent('.ltc-breakdown'), /15%/);
+    // 60% 감경 → 2,512,900 × 6% = 150,774원
+    await page.selectOption('#ltc-reduction', '60');
+    await waitAmount('150,774원');
+    // 인지지원등급 + 시설 → 대상 아님
+    await page.selectOption('#ltc-grade', 'cognition');
+    await page.selectOption('#ltc-type', 'facility');
+    await page.waitForSelector('.ltc-result.invalid');
+    assert.match(await page.textContent('.ltc-warning'), /인지지원등급은 시설급여 대상이 아니에요/);
+
+    // 3등급 재가 방문 일반 → 1,528,200 × 15% = 229,230원으로 저장
+    await page.selectOption('#ltc-grade', '3');
+    await page.selectOption('#ltc-type', 'home');
+    await page.selectOption('#ltc-reduction', 'none');
+    await waitAmount('229,230원');
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForSelector('.ltc-card');
+    assert.equal(await page.locator('#ltc-grade').inputValue(), '3');
+    assert.equal(await page.locator('#ltc-type').inputValue(), 'home');
+    assert.equal(await page.locator('#ltc-reduction').inputValue(), 'none');
+    assert.equal(await amount(), '229,230원');
+
+    // 미리보기에 계산 결과 포함
+    await page.locator('details.note-preview summary').click();
+    const preview = await page.locator('details.note-preview pre').textContent();
+    assert.ok(preview.includes('장기요양 본인부담금 간이 계산'), '미리보기 장기요양 계산');
+    assert.ok(preview.includes('예상 본인부담금 229,230원'), '미리보기 예상 본인부담금');
+    assert.ok(preview.includes('비급여'), '미리보기 비급여 안내');
+    await page.locator('details.note-preview summary').click();
+
+    // 증빙 스크린샷 (강남 노트의 장기요양 계산기)
+    await page.locator('.ltc-card').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(120);
+    await capture(page, 'region-ltc');
+    await noOverflow(page, '장기요양 계산기');
+
+    // 산후조리원 노트에는 장기요양 계산기가 없음
+    await go(page, base, '#/r/services-care-postpartum/seoul-yangcheon');
+    await page.waitForSelector('.consensus-card');
+    assert.equal(await page.locator('.ltc-card').count(), 0);
+  });
+
+  await step('지역 노트: 같은 주 AI 원문 응답 대조 (합의 수·순위·인용 일치)', async () => {
+    await go(page, base, '#/r/services-care-senior/seoul-gangnam');
+    await page.waitForSelector('.raw-card');
+    assert.equal(await page.locator('.raw-verify-summary').getAttribute('data-raw-match'), '3/3');
+    assert.match(await page.textContent('.raw-verify-summary'), /원문 응답 대조 3\/3 일치/);
+    const checks = page.locator('.raw-check');
+    assert.equal(await checks.count(), 3);
+    assert.equal(await page.locator('.raw-match.ok').count(), 3);
+    assert.equal(await page.locator('.raw-match.bad').count(), 0);
+    for (let i = 0; i < 3; i += 1) {
+      const counted = (await checks.nth(i).locator('.raw-counted').textContent()).trim();
+      assert.equal(counted, `${bankTop[i].aiCountWeek}곳`, '원문에서 다시 센 합의 수');
+      const screenText = (await checks.nth(i).locator('.raw-check-nums b').first().textContent()).trim();
+      assert.equal(screenText, `${bankTop[i].aiCountWeek}곳`, '화면 합의 수');
+    }
+    const models = page.locator('.raw-model');
+    assert.equal(await models.count(), bankNote.responses.length, '같은 주 원문 응답 6곳');
+    for (const m of await page.locator('.raw-meta').allTextContents()) {
+      assert.ok(m.includes(`week_start ${bankNote.weekStart}`), `같은 주 응답 표시: ${m.slice(0, 60)}`);
+    }
+    // 첫 원문 펼쳐 언급 목록·인용 URL·원문 확인
+    await models.first().locator('summary').click();
+    await page.waitForSelector('.raw-model[open] .raw-text');
+    const openModel = models.first();
+    const rawText = (await openModel.locator('.raw-text').textContent()).trim();
+    assert.ok(rawText.length > 50, '원문 텍스트 길이');
+    const first = bankNote.responses[0];
+    assert.equal(await openModel.locator('.raw-entities li').count(), first.entities.length, '언급 목록 수');
+    const safeCitations = first.citations.filter((c) => c.url && /^https?:\/\//i.test(c.url)).length;
+    assert.equal(await openModel.locator('.raw-cites a').count(), safeCitations, '인용 URL 수');
+    assert.ok((await openModel.locator('.raw-entities').textContent()).includes(first.entities[0].name), '원문 언급 기관 이름');
+    assert.match(await openModel.locator('summary .pill').textContent(), new RegExp(`언급 ${first.entities.length}곳`));
+    assert.equal(/[\u2014\u2013\u2015]/.test(await page.textContent('.raw-card')), false, '원문 대조 카드에 긴 줄표 없음');
+    await noOverflow(page, '원문 응답 대조');
+    await capture(page, 'region-raw');
+  });
+
   await step('지역 노트: 메모·체크리스트 저장, 미리보기 반영, 포커스 유지', async () => {
     await page.locator('.slot-memo').first().fill('면회 규칙 확인 · 상담 12/23');
     await page.locator('.checklist input[type="checkbox"]').first().check();
@@ -389,6 +569,7 @@ async function runDesktop(browser, base) {
     assert.ok(preview.includes('메모: 면회 규칙 확인 · 상담 12/23'), '미리보기에 메모');
     assert.ok(preview.includes('[x]'), '미리보기에 체크 상태');
     assert.ok(preview.includes('출처: GenRank.com') && preview.includes(`측정 주 ${bankNote.weekStart}`), '미리보기에 출처·측정 주');
+    assert.ok(preview.includes('장기요양 본인부담금 간이 계산') && preview.includes('예상 본인부담금 229,230원'), '미리보기에 장기요양 계산');
   });
 
   await step('지역 노트: 노트 복사 → 클립보드 내용 검증', async () => {
@@ -401,6 +582,9 @@ async function runDesktop(browser, base) {
     assert.ok(text.includes('메모: 면회 규칙 확인 · 상담 12/23'), '복사본 메모');
     assert.ok(text.includes('출처: GenRank.com') && text.includes(`측정 주 ${bankNote.weekStart}`), '복사본 출처');
     assert.ok(text.includes('전화 상담 전에 물어볼 것'), '복사본 체크리스트');
+    assert.ok(text.includes('장기요양 본인부담금 간이 계산'), '복사본 장기요양 계산');
+    assert.ok(text.includes('예상 본인부담금 229,230원'), '복사본 예상 본인부담금');
+    assert.ok(text.includes('식사재료비(식대)'), '복사본 비급여 안내');
   });
 
   await step('지역 노트: 복사 실패 시 미리보기 자동 열림·글 선택 폴백', async () => {
@@ -436,25 +620,35 @@ async function runDesktop(browser, base) {
         consensus: d('.consensus-card'),
         movers: d('.movers-card'),
         cites: d('.cite-card'),
+        compare: d('.compare-card'),
+        ltc: d('.ltc-card'),
+        raw: d('.raw-card'),
         hero: d('.question-hero'),
         topbar: d('.topbar'),
         preview: d('.note-preview'),
         note: d('.note-card'),
         checklist: d('.checklist-card'),
         printHead: d('.print-head'),
+        printLtc: d('.print-ltc'),
         memoPrint: d('.slot-memo-print'),
       };
     });
     assert.equal(display.consensus, 'none');
     assert.equal(display.movers, 'none');
     assert.equal(display.cites, 'none');
+    assert.equal(display.compare, 'none');
+    assert.equal(display.ltc, 'none');
+    assert.equal(display.raw, 'none');
     assert.equal(display.hero, 'none');
     assert.equal(display.topbar, 'none');
     assert.equal(display.preview, 'none');
     assert.notEqual(display.note, 'none');
     assert.notEqual(display.checklist, 'none');
     assert.notEqual(display.printHead, 'none');
+    assert.notEqual(display.printLtc, 'none');
     assert.notEqual(display.memoPrint, 'none');
+    const printLtc = await page.textContent('.print-ltc');
+    assert.ok(printLtc.includes('장기요양 본인부담금 간이 계산') && printLtc.includes('229,230원'), '인쇄 장기요양 요약');
     const head = await page.textContent('.print-head');
     assert.ok(head.includes(bankNote.regionFullName) && head.includes('출처: GenRank.com') && head.includes(bankNote.weekStart));
     await page.emulateMedia({ media: 'screen' });
@@ -626,12 +820,16 @@ async function runMobile(browser, base) {
 
   suite('모바일 375×812');
 
-  await step('홈: 가로 넘침 0·출처·측정 주·지역 카드', async () => {
+  await step('홈: 가로 넘침 0·출처·측정 주·지역 카드·히어로 대상 안내', async () => {
     await go(page, base, '');
     await page.waitForSelector('.hero-title');
     await noOverflow(page, '모바일 홈');
     assert.equal((await page.textContent('.source-chip')).trim(), '출처: GenRank.com');
     assert.equal(await page.locator('.region-chip').count(), catByKey('services-care-senior').regionCount);
+    const target = (await page.textContent('.hero-target')).trim();
+    assert.ok(target.includes('40~50대') && target.includes('보호자'), `모바일 히어로 대상 문구: ${target}`);
+    const box = await page.locator('.hero-target').boundingBox();
+    assert.ok(box && box.y + box.height < 812, `모바일 첫 화면 안에 대상 문구 (y=${box?.y})`);
     await capture(page, 'home-mobile');
   });
 
@@ -659,6 +857,64 @@ async function runMobile(browser, base) {
     assert.equal(await page.locator('.candidate').count(), 3);
     await noOverflow(page, '모바일 양천구 산후조리원 노트');
     await capture(page, 'region-yangcheon-pp-mobile');
+  });
+
+  await step('모바일 전체 흐름: 검색→강남구 노트→담기/빼기→메모→체크→장기요양 계산→원문 대조→미리보기→복사', async () => {
+    await go(page, base, '');
+    await page.waitForSelector('.hero-title');
+    await page.fill('.search-input', '강남');
+    await page.waitForSelector('.region-chip');
+    assert.equal((await page.textContent('.region-chip-name')).trim(), '강남구');
+    await page.locator('.region-chip').first().tap();
+    await page.waitForSelector('.consensus-card');
+    await page.evaluate(() => localStorage.clear());
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForSelector('.consensus-card');
+    await noOverflow(page, '모바일 전체 흐름: 노트');
+
+    // 담기/빼기 터치
+    await page.locator('.candidate .pick-btn').nth(1).tap();
+    assert.equal(await page.locator('.slot.filled').count(), 2);
+    await page.locator('.candidate .pick-btn').nth(1).tap();
+    assert.equal(await page.locator('.slot.filled').count(), 3);
+    await page.waitForSelector('.compare-table');
+
+    // 메모·체크
+    await page.locator('.slot-memo').first().fill('목욕 보조·면회 시간 확인');
+    await page.locator('.checklist input[type="checkbox"]').first().tap();
+
+    // 장기요양 계산: 1등급 재가 방문 → 2,512,900 × 15% = 376,935원
+    await page.selectOption('#ltc-grade', '1');
+    await page.selectOption('#ltc-type', 'home');
+    await page.waitForFunction(() => document.querySelector('.ltc-amount')?.textContent?.trim() === '376,935원');
+    await page.locator('.ltc-card').scrollIntoViewIfNeeded();
+    await capture(page, 'mobile-ltc');
+    await noOverflow(page, '모바일 전체 흐름: 장기요양 계산');
+
+    // 같은 주 AI 원문 응답 대조 펼치기
+    await page.locator('.raw-card').scrollIntoViewIfNeeded();
+    assert.equal(await page.locator('.raw-verify-summary').getAttribute('data-raw-match'), '3/3');
+    await page.locator('.raw-model summary').first().tap();
+    await page.waitForSelector('.raw-model[open] .raw-text');
+    assert.ok((await page.locator('.raw-model[open] .raw-text').textContent()).length > 50, '모바일 원문 텍스트');
+    await noOverflow(page, '모바일 전체 흐름: 원문 대조');
+
+    // 미리보기 → 복사
+    await page.locator('details.note-preview summary').tap();
+    const preview = await page.locator('details.note-preview pre').textContent();
+    assert.ok(preview.includes('메모: 목욕 보조·면회 시간 확인'), '모바일 미리보기 메모');
+    assert.ok(preview.includes('예상 본인부담금 376,935원'), '모바일 미리보기 장기요양 계산');
+    await page.locator('[data-focus-key="copy-note"]').tap();
+    await page.waitForSelector('.toast.show');
+    assert.match(await page.textContent('.toast'), new RegExp(TOAST_COPY_OK));
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    assert.ok(copied.includes('[돌봄 선택 노트]'), '모바일 복사본 제목');
+    assert.ok(copied.includes(bankTop[0].name), '모바일 복사본 후보');
+    assert.ok(copied.includes('메모: 목욕 보조·면회 시간 확인'), '모바일 복사본 메모');
+    assert.ok(copied.includes('장기요양 본인부담금 간이 계산'), '모바일 복사본 장기요양 계산');
+    assert.ok(copied.includes('예상 본인부담금 376,935원'), '모바일 복사본 예상 본인부담금');
+    await noOverflow(page, '모바일 전체 흐름: 복사');
+    await capture(page, 'mobile-full-flow');
   });
 
   await step('지역 노트: 담기/빼기/새로고침 유지·메모·체크·인쇄(모바일)', async () => {
@@ -765,10 +1021,108 @@ async function runMobile(browser, base) {
   await context.close();
 }
 
+async function runResilience(browser, base) {
+  suite('느린 응답·오류 처리 (page.route 모킹)');
+
+  await step('느린 응답(3초 지연): 스켈레톤 + 지연 안내 배너 → 화면 표시', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ko-KR' });
+    const page = await ctx.newPage();
+    await page.route('**/data/meta.json*', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+      await route.continue();
+    });
+    const t0 = Date.now();
+    await page.goto(base, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('.skeleton-card');
+    assert.ok((await page.locator('.skeleton-list .skeleton').count()) >= 5, '스켈레톤 자리 표시');
+    assert.match(await page.textContent('.loading-message'), /불러오는 중/);
+    assert.equal(await page.locator('.delay-banner').isVisible(), false, '처음에는 지연 배너 숨김');
+    await page.waitForSelector('.delay-banner:not([hidden])', { timeout: 2500 });
+    assert.match(await page.textContent('.delay-banner'), /응답이 조금 늦어지고 있어요/);
+    await capture(page, 'slow-skeleton-delay');
+    await page.waitForSelector('.hero-title', { timeout: 10000 });
+    const elapsed = Date.now() - t0;
+    assert.ok(elapsed >= 2500, `3초 지연이 반영돼야 함 (${elapsed}ms)`);
+    assert.equal(await page.locator('.skeleton-card').count(), 0, '로딩 화면 제거');
+    await ctx.close();
+  });
+
+  await step('지역 노트 느린 응답(2초 지연): 스켈레톤 → 지연 배너 → 콘텐츠', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ko-KR' });
+    const page = await ctx.newPage();
+    await page.route('**/data/regions/services-care-senior/seoul-gangnam.json*', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      await route.continue();
+    });
+    await page.goto(`${base}#/r/services-care-senior/seoul-gangnam`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('.skeleton-card');
+    await page.waitForSelector('.delay-banner:not([hidden])', { timeout: 2400 });
+    await page.waitForSelector('.consensus-card', { timeout: 10000 });
+    assert.equal(await page.locator('.skeleton-card').count(), 0);
+    await ctx.close();
+  });
+
+  await step('서버 오류(HTTP 500): 오류 화면 안내 + 다시 시도로 복구', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ko-KR' });
+    const page = await ctx.newPage();
+    const pattern = '**/data/regions/services-care-senior/seoul-gangnam.json*';
+    await page.route(pattern, (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"mock 500"}' }));
+    await page.goto(`${base}#/r/services-care-senior/seoul-gangnam`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('.error-card');
+    assert.equal(await page.locator('.error-card').getAttribute('data-error-kind'), 'server');
+    assert.match(await page.textContent('.error-card'), /서버에 문제가 생겼어요 \(HTTP 500\)/);
+    assert.match(await page.textContent('.error-detail'), /HTTP 500/);
+    const retry = page.locator('[data-focus-key="retry"]');
+    assert.equal((await retry.textContent()).trim(), '다시 시도');
+    await capture(page, 'error-500');
+    await noOverflow(page, 'HTTP 500 오류 화면');
+    await page.unroute(pattern);
+    await retry.click();
+    await page.waitForSelector('.consensus-card');
+    assert.equal(await page.locator('.error-card').count(), 0, '재시도 후 정상 화면');
+    await ctx.close();
+  });
+
+  await step('오프라인: 연결 끊김 안내 + 다시 시도로 복구', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: 'ko-KR' });
+    const page = await ctx.newPage();
+    await go(page, base, '');
+    await page.waitForSelector('.hero-title');
+    await ctx.setOffline(true);
+    await page.evaluate(() => {
+      location.hash = '#/r/services-care-senior/seoul-gangnam';
+    });
+    await page.waitForSelector('.error-card');
+    assert.equal(await page.locator('.error-card').getAttribute('data-error-kind'), 'offline');
+    assert.match(await page.textContent('.error-card'), /인터넷에 연결되어 있지 않아요/);
+    await capture(page, 'error-offline');
+    await ctx.setOffline(false);
+    await page.locator('[data-focus-key="retry"]').click();
+    await page.waitForSelector('.consensus-card');
+    assert.equal(await page.locator('.error-card').count(), 0);
+    await ctx.close();
+  });
+
+  await step('네트워크 실패(연결 거부): 오류 화면 안내 + 다시 시도로 복구', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'ko-KR' });
+    const page = await ctx.newPage();
+    const pattern = '**/data/regions/services-care-postpartum/seoul-yangcheon.json*';
+    await page.route(pattern, (route) => route.abort('connectionrefused'));
+    await page.goto(`${base}#/r/services-care-postpartum/seoul-yangcheon`, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('.error-card');
+    assert.equal(await page.locator('.error-card').getAttribute('data-error-kind'), 'timeout');
+    assert.match(await page.textContent('.error-card'), /서버 응답이 없거나 네트워크가 끊겼어요/);
+    await page.unroute(pattern);
+    await page.locator('[data-focus-key="retry"]').click();
+    await page.waitForSelector('.consensus-card');
+    await ctx.close();
+  });
+}
+
 async function main() {
   const { base, close } = await startPreview();
   const executablePath = findChromium();
-  console.log(`\n돌봄 선택 노트 E2E — ${base}`);
+  console.log(`\n돌봄 선택 노트 E2E · ${base}`);
   console.log(`Chromium: ${executablePath}`);
   if (SHOT_DIR) console.log(`스크린샷 폴더: ${SHOT_DIR} (${STAMP})`);
 
@@ -781,6 +1135,7 @@ async function main() {
   try {
     await runDesktop(browser, base);
     await runMobile(browser, base);
+    await runResilience(browser, base);
   } finally {
     await browser.close();
     await close();

@@ -63,6 +63,32 @@ export interface BriefCandidate {
   newInTop10: boolean;
 }
 
+export interface RawResponseEntity {
+  id: string;
+  name: string;
+  rank: number | null;
+}
+
+export interface RawResponseCitation {
+  url: string | null;
+  domain: string | null;
+  title: string | null;
+  type: string | null;
+}
+
+/** 같은 주 GenRank API v2 `/questions/{slug}/results` 응답의 AI 원문 한 건. */
+export interface RawResponse {
+  modelId: string;
+  status: string;
+  weekStart: string;
+  measuredAt: string | null;
+  route: string | null;
+  text: string;
+  truncated: boolean;
+  entities: RawResponseEntity[];
+  citations: RawResponseCitation[];
+}
+
 export interface RegionNote {
   category: string;
   regionId: string;
@@ -93,6 +119,8 @@ export interface RegionNote {
     newToTop10: BriefCandidate[];
   };
   responsesSummary: { modelId: string; status: string; entityCount: number; citationCount: number }[];
+  /** 같은 측정 주의 AI 원문 응답 6곳 (원문·언급 목록·인용 URL). */
+  responses: RawResponse[];
 }
 
 export interface CitationAnswer {

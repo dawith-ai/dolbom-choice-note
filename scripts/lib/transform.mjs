@@ -9,6 +9,38 @@
 
 export const DERIVED_METRIC_NOTE = '우리 계산(GenRank.com 원수치 기반)';
 
+// AI 응답 원문·기관 이름·인용 제목에 남는 긴 줄표(em dash, en dash, horizontal bar)는
+// im-not-ai 기준에 따라 표시용으로 가운뎃점(·)으로 바꾼다.
+const DASH_GAP_RE = /\s*[\u2014\u2013\u2015]\s*/g;
+const MAX_RESPONSE_CHARS = 8000;
+
+export function cleanDashes(value) {
+  if (typeof value !== 'string') return value;
+  return value.replace(DASH_GAP_RE, ' · ').replace(/ {2,}/g, ' ').trim();
+}
+
+function summarizeRawResponse(r, weekStart) {
+  const rawText = typeof r.response_text === 'string' ? r.response_text : '';
+  const cleaned = cleanDashes(rawText);
+  const truncated = cleaned.length > MAX_RESPONSE_CHARS;
+  return {
+    modelId: r.model_id,
+    status: r.status ?? 'unknown',
+    weekStart: r.week_start ?? weekStart,
+    measuredAt: r.measured_at ?? null,
+    route: r.route ?? null,
+    text: truncated ? `${cleaned.slice(0, MAX_RESPONSE_CHARS)}…` : cleaned,
+    truncated,
+    entities: (r.entities ?? []).map((e) => ({ id: e.id, name: cleanDashes(e.name ?? ''), rank: e.rank ?? null })),
+    citations: (r.citations ?? []).map((c) => ({
+      url: c.url ?? null,
+      domain: cleanDashes(c.domain ?? null),
+      title: c.title ? cleanDashes(c.title) : null,
+      type: c.type ?? null,
+    })),
+  };
+}
+
 const round = (value, digits = 2) => {
   if (value === null || value === undefined || Number.isNaN(value)) return null;
   const factor = 10 ** digits;
@@ -50,6 +82,7 @@ export function summarizeRegion({ categoryKey, region, questionItem, results, hi
   const weekRanks = new Map(); // entityId -> Map(modelId -> rank)
   const citationMap = new Map(); // domain -> aggregated citation info
   const responsesSummary = [];
+  const rawResponses = [];
   for (const r of results.responses ?? []) {
     responsesSummary.push({
       modelId: r.model_id,
@@ -57,6 +90,7 @@ export function summarizeRegion({ categoryKey, region, questionItem, results, hi
       entityCount: (r.entities ?? []).length,
       citationCount: (r.citations ?? []).length,
     });
+    rawResponses.push(summarizeRawResponse(r, weekStart));
     if (r.status !== 'ok') continue;
     for (const e of r.entities ?? []) {
       if (!entityMap.has(e.id)) entityMap.set(e.id, { id: e.id, name: e.name });
@@ -272,6 +306,7 @@ export function summarizeRegion({ categoryKey, region, questionItem, results, hi
     },
     movers,
     responsesSummary,
+    responses: rawResponses,
   };
 }
 
@@ -401,7 +436,7 @@ export function summarizeCategory({
   };
 }
 
-/** Week label helpers — GenRank weeks start Sunday 00:00 KST. */
+/** Week label helpers · GenRank weeks start Sunday 00:00 KST. */
 export function weekRange(weekStart) {
   const start = new Date(`${weekStart}T00:00:00Z`);
   const end = new Date(start.getTime() + 6 * 86400000);
@@ -468,7 +503,7 @@ export function buildMeta({
     };
   });
 
-  // "이번 주 가장 많이 오른 곳" — biggest week-over-week gains across every region note.
+  // "이번 주 가장 많이 오른 곳" · biggest week-over-week gains across every region note.
   const movers = [];
   for (const note of regionNotes) {
     for (const c of note.candidates) {

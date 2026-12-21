@@ -4,6 +4,7 @@
 
 import type { Candidate, ModelInfo, RegionNote } from './types';
 import { fmtPct, fmtRank, modelShort } from './ui';
+import { ltcSummaryLines, supportsLtc, type LtcInput } from './ltcRates';
 
 export interface ChecklistItem {
   id: string;
@@ -81,6 +82,20 @@ export interface StoredNote {
   picked: string[];
   checks: string[];
   memos: Record<string, string>;
+  ltc: LtcInput | null;
+}
+
+const LTC_GRADE_IDS = new Set(['1', '2', '3', '4', '5', 'cognition']);
+const LTC_CARE_IDS = new Set(['facility', 'home']);
+const LTC_REDUCTION_IDS = new Set(['none', '40', '60', 'medical']);
+
+function parseLtc(value: unknown): LtcInput | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const obj = value as Record<string, unknown>;
+  if (typeof obj.grade !== 'string' || !LTC_GRADE_IDS.has(obj.grade)) return null;
+  if (typeof obj.careType !== 'string' || !LTC_CARE_IDS.has(obj.careType)) return null;
+  if (typeof obj.reduction !== 'string' || !LTC_REDUCTION_IDS.has(obj.reduction)) return null;
+  return { grade: obj.grade as LtcInput['grade'], careType: obj.careType as LtcInput['careType'], reduction: obj.reduction as LtcInput['reduction'] };
 }
 
 export function storageKey(note: RegionNote): string {
@@ -92,7 +107,7 @@ export function storageKey(note: RegionNote): string {
  * 사용자가 후보를 모두 뺀 상태(빈 배열)는 그대로 존중한다.
  */
 export function loadNote(note: RegionNote, validCheckIds: string[] = []): StoredNote {
-  const fallback: StoredNote = { picked: [...note.topCandidates].slice(0, 3), checks: [], memos: {} };
+  const fallback: StoredNote = { picked: [...note.topCandidates].slice(0, 3), checks: [], memos: {}, ltc: null };
   try {
     const raw = localStorage.getItem(storageKey(note));
     if (raw === null) return fallback;
@@ -134,7 +149,7 @@ export function loadNote(note: RegionNote, validCheckIds: string[] = []): Stored
       }
     }
 
-    return { picked: picked ?? fallback.picked, checks, memos };
+    return { picked: picked ?? fallback.picked, checks, memos, ltc: parseLtc(obj.ltc) };
   } catch {
     return fallback;
   }
@@ -166,6 +181,7 @@ export function buildNoteText(
   picked: Candidate[],
   checks: string[],
   memos: Record<string, string> = {},
+  ltc: LtcInput | null = null,
 ): string {
   const content = checklistFor(note.category);
   const lines: string[] = [];
@@ -177,6 +193,10 @@ export function buildNoteText(
     lines.push('- 아직 담은 후보가 없어요.');
   } else {
     picked.forEach((c, i) => lines.push(candidateLine(c, i, note.models.length, note.models, memos[c.id] ?? '')));
+  }
+  if (ltc && supportsLtc(note.category)) {
+    lines.push('');
+    ltcSummaryLines(ltc).forEach((line) => lines.push(line));
   }
   lines.push('');
   lines.push('전화 상담 전에 물어볼 것');

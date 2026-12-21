@@ -5,6 +5,7 @@ import { renderRegion } from './views/region';
 import { renderCategory } from './views/category';
 import { renderAbout } from './views/about';
 import { errorView, loadingView, notFoundView } from './views/common';
+import { DataError } from './data';
 
 const appEl = document.getElementById('app');
 if (!appEl) throw new Error('#app not found');
@@ -48,12 +49,57 @@ function parseHash(): Route {
 let renderToken = 0;
 let firstRender = true;
 
+/** 느린 응답에서 언제 스켈레톤 옆 지연 안내 배너를 띄울지 */
+const SLOW_RESPONSE_NOTICE_MS = 700;
+
+function describeError(error: unknown): { message: string; detail: string; kind: string } {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return {
+      message: '인터넷에 연결되어 있지 않아요. 연결을 확인한 뒤 다시 시도해 주세요.',
+      detail: '오프라인 상태 (navigator.onLine = false)',
+      kind: 'offline',
+    };
+  }
+  if (error instanceof DataError) {
+    if (error.status === 0) {
+      return {
+        message: '서버 응답이 없거나 네트워크가 끊겼어요. 잠시 후 다시 시도해 주세요.',
+        detail: error.message,
+        kind: 'timeout',
+      };
+    }
+    if (error.status >= 500) {
+      return {
+        message: `서버에 문제가 생겼어요 (HTTP ${error.status}). 잠시 후 다시 시도해 주세요.`,
+        detail: error.message,
+        kind: 'server',
+      };
+    }
+    return {
+      message: `데이터를 불러오지 못했어요 (HTTP ${error.status}). 잠시 후 다시 시도해 주세요.`,
+      detail: error.message,
+      kind: 'http',
+    };
+  }
+  const message = error instanceof Error ? error.message : '알 수 없는 오류';
+  return { message: '화면을 그리는 중 문제가 생겼어요. 다시 시도해 주세요.', detail: message, kind: 'unknown' };
+}
+
 async function render(): Promise<void> {
   const token = ++renderToken;
   const route = parseHash();
   const target = h('div', { class: 'view' });
   target.appendChild(loadingView());
   app.replaceChildren(target);
+
+  // 응답이 700ms 넘게 걸리면 스켈레톤 아래에 지연 안내 배너를 띄운다.
+  const delayTimer = window.setTimeout(() => {
+    const banner = target.querySelector<HTMLElement>('.delay-banner');
+    if (banner) {
+      banner.hidden = false;
+      banner.classList.add('show');
+    }
+  }, SLOW_RESPONSE_NOTICE_MS);
 
   try {
     if (route.name === 'home') await renderHome(target);
@@ -62,8 +108,10 @@ async function render(): Promise<void> {
     else if (route.name === 'about') await renderAbout(target);
     else target.replaceChildren(notFoundView());
   } catch (error) {
-    const message = error instanceof Error ? error.message : '알 수 없는 오류';
-    target.replaceChildren(errorView(`네트워크 상태를 확인하고 다시 시도해 주세요. (${message})`, () => void render()));
+    const info = describeError(error);
+    target.replaceChildren(errorView(info.message, () => void render(), info.detail, info.kind));
+  } finally {
+    window.clearTimeout(delayTimer);
   }
 
   if (token !== renderToken) return; // a newer navigation took over
