@@ -1917,6 +1917,121 @@ ul, ol {
   margin-top: 10px;
 }
 
+/* ---------- situation-based evidence ---------- */
+
+.need-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.need-chip {
+  min-height: 38px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1.5px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.need-chip.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.need-hint {
+  margin-top: 10px;
+}
+
+.need-result {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.need-summary {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent-ink);
+  margin-bottom: 8px;
+}
+
+.need-list {
+  display: grid;
+  gap: 8px;
+}
+
+.need-item {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid var(--line);
+}
+
+.need-item.hit {
+  border-color: var(--accent-soft);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.need-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.need-name {
+  font-size: 14px;
+}
+
+.need-count {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.need-count.on {
+  color: var(--accent-ink);
+}
+
+.need-quote {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--accent-softer);
+}
+
+.need-quote-text {
+  display: block;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.need-quote-src {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.need-more {
+  margin-top: 6px;
+}
+
+.need-more summary {
+  font-size: 12px;
+  color: var(--accent-ink);
+  cursor: pointer;
+  font-weight: 700;
+}
+
 /* ---------- same-week raw AI response comparison ---------- */
 
 .raw-verify {
@@ -2107,6 +2222,7 @@ ul, ol {
   .others-card,
   .compare-card,
   .ltc-card,
+  .needs-card,
   .raw-card,
   .question-hero,
   .nearby-card,

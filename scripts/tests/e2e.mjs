@@ -557,6 +557,48 @@ async function runDesktop(browser, base) {
     await capture(page, 'region-raw');
   });
 
+  await step('지역 노트: 우리 상황으로 원문 근거 찾기 (상황 칩→원문 문장·저장)', async () => {
+    await go(page, base, '#/r/services-care-senior/seoul-gangnam');
+    await page.waitForSelector('.needs-card');
+    assert.ok((await page.locator('.need-chip').count()) >= 5, '상황 칩');
+    assert.equal(await page.locator('.need-result').count(), 0, '초기에는 상황 미선택');
+    // 같은 주 원문 응답에서 직접 센 기대값
+    const kw = ['재활', '뇌졸중', '뇌경색', '편마비', '물리치료'];
+    const matched = bankNote.responses.filter((r) => r.status === 'ok' && kw.some((k) => r.text.includes(k)));
+    await page.locator('.need-chip[data-need-id="rehab"]').click();
+    await page.waitForSelector('.need-result[data-need="rehab"]');
+    assert.equal(await page.locator('.need-result').getAttribute('data-need-matched'), String(matched.length));
+    assert.match(await page.textContent('.need-summary'), new RegExp(`응답 ${matched.length}곳`));
+    assert.equal(await page.locator('.need-chip.active').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('.need-item').count(), 3);
+    for (let i = 0; i < 3; i += 1) {
+      const c = bankTop[i];
+      const expected = matched.filter((r) => r.entities.some((e) => e.id === c.id)).length;
+      const row = page.locator('.need-item').nth(i);
+      assert.equal((await row.locator('.need-name').textContent()).trim(), c.name);
+      if (expected > 0) {
+        assert.match(await row.locator('.need-count').textContent(), new RegExp(`${matched.length}곳 중 ${expected}곳 함께 언급`));
+        assert.ok((await row.locator('.need-quote-text').first().textContent()).trim().length > 15, '원문 문장 인용');
+      } else {
+        assert.match(await row.locator('.need-count').textContent(), /함께 언급 없음/);
+      }
+    }
+    // 다른 상황으로 바꾸면 선택이 갱신된다
+    await page.locator('.need-chip[data-need-id="dementia"]').click();
+    await page.waitForSelector('.need-result[data-need="dementia"]');
+    assert.equal(await page.locator('.need-chip.active').getAttribute('data-need-id'), 'dementia');
+    // 재활로 되돌리고 새로고침해도 유지
+    await page.locator('.need-chip[data-need-id="rehab"]').click();
+    await page.waitForSelector('.need-result[data-need="rehab"]');
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForSelector('.need-result[data-need="rehab"]');
+    assert.equal(await page.locator('.need-chip.active').getAttribute('data-need-id'), 'rehab');
+    await noOverflow(page, '상황별 원문 근거');
+    await page.locator('.needs-card').scrollIntoViewIfNeeded();
+    await page.waitForTimeout(100);
+    await capture(page, 'needs-card');
+  });
+
   await step('지역 노트: 메모·체크리스트 저장, 미리보기 반영, 포커스 유지', async () => {
     await page.locator('.slot-memo').first().fill('면회 규칙 확인 · 상담 12/23');
     await page.locator('.checklist input[type="checkbox"]').first().check();
@@ -588,6 +630,8 @@ async function runDesktop(browser, base) {
     assert.ok(text.includes('장기요양 본인부담금 간이 계산'), '복사본 장기요양 계산');
     assert.ok(text.includes('예상 본인부담금 229,230원'), '복사본 예상 본인부담금');
     assert.ok(text.includes('식사재료비(식대)'), '복사본 비급여 안내');
+    assert.ok(text.includes('상황별 원문 근거 (뇌졸중·재활)'), '복사본 상황별 원문 근거');
+    assert.ok(text.includes('곳 함께 언급'), '복사본 상황 근거 개수');
   });
 
   await step('지역 노트: 복사 실패 시 미리보기 자동 열림·글 선택 폴백', async () => {
@@ -625,6 +669,7 @@ async function runDesktop(browser, base) {
         cites: d('.cite-card'),
         compare: d('.compare-card'),
         ltc: d('.ltc-card'),
+        needs: d('.needs-card'),
         raw: d('.raw-card'),
         hero: d('.question-hero'),
         topbar: d('.topbar'),
@@ -641,6 +686,7 @@ async function runDesktop(browser, base) {
     assert.equal(display.cites, 'none');
     assert.equal(display.compare, 'none');
     assert.equal(display.ltc, 'none');
+    assert.equal(display.needs, 'none');
     assert.equal(display.raw, 'none');
     assert.equal(display.hero, 'none');
     assert.equal(display.topbar, 'none');
@@ -894,6 +940,14 @@ async function runMobile(browser, base) {
     await capture(page, 'mobile-ltc');
     await noOverflow(page, '모바일 전체 흐름: 장기요양 계산');
 
+    // 우리 상황으로 원문 근거 찾기 (터치)
+    await page.locator('.needs-card').scrollIntoViewIfNeeded();
+    await page.locator('.need-chip[data-need-id="rehab"]').tap();
+    await page.waitForSelector('.need-result[data-need="rehab"]');
+    assert.equal(await page.locator('.need-item').count(), 3);
+    assert.ok((await page.locator('.need-quote-text').first().textContent()).trim().length > 15, '모바일 원문 문장');
+    await noOverflow(page, '모바일 전체 흐름: 상황별 근거');
+
     // 같은 주 AI 원문 응답 대조 펼치기
     await page.locator('.raw-card').scrollIntoViewIfNeeded();
     assert.equal(await page.locator('.raw-verify-summary').getAttribute('data-raw-match'), '3/3');
@@ -907,6 +961,7 @@ async function runMobile(browser, base) {
     const preview = await page.locator('details.note-preview pre').textContent();
     assert.ok(preview.includes('메모: 목욕 보조·면회 시간 확인'), '모바일 미리보기 메모');
     assert.ok(preview.includes('예상 본인부담금 376,935원'), '모바일 미리보기 장기요양 계산');
+    assert.ok(preview.includes('상황별 원문 근거 (뇌졸중·재활)'), '모바일 미리보기 상황별 원문 근거');
     await page.locator('[data-focus-key="copy-note"]').tap();
     await page.waitForSelector('.toast.show');
     assert.match(await page.textContent('.toast'), new RegExp(TOAST_COPY_OK));
@@ -916,6 +971,7 @@ async function runMobile(browser, base) {
     assert.ok(copied.includes('메모: 목욕 보조·면회 시간 확인'), '모바일 복사본 메모');
     assert.ok(copied.includes('장기요양 본인부담금 간이 계산'), '모바일 복사본 장기요양 계산');
     assert.ok(copied.includes('예상 본인부담금 376,935원'), '모바일 복사본 예상 본인부담금');
+    assert.ok(copied.includes('상황별 원문 근거 (뇌졸중·재활)'), '모바일 복사본 상황별 원문 근거');
     await noOverflow(page, '모바일 전체 흐름: 복사');
     await capture(page, 'mobile-full-flow');
   });

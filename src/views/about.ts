@@ -114,6 +114,19 @@ export async function renderAbout(root: HTMLElement): Promise<void> {
 
   main.appendChild(
     section(
+      '우리 상황으로 원문 근거 찾기',
+      h('p', { class: 'muted small' }, '지역 노트의 ‘우리 상황으로 원문 근거 찾기’ 카드에서는 보호자의 상황(예: 치매·인지장애, 뇌졸중·재활, 모유·수유)을 고르면, 같은 주 AI 응답 원문(response_text)에서 그 상황 키워드가 나온 답변만 골라 상위 후보별 언급 수와 실제 문장을 보여 줘요.'),
+      h(
+        'ul',
+        { class: 'about-list' },
+        h('li', { text: '상황 키워드가 나온 정상 응답 N곳 중 각 후보가 함께 언급된 응답 수와 최고 순위를 표시하고, 원문 문장을 그대로 인용해 보여 줘요.' }),
+        h('li', { text: '기계적으로 키워드를 찾은 것이라 의료적 판단이 아니며, 고른 상황과 근거 요약은 노트 복사(가족 공유 노트)에 함께 들어가요.' }),
+      ),
+    ),
+  );
+
+  main.appendChild(
+    section(
       '같은 주 AI 원문 응답 대조',
       h('p', { class: 'muted small' }, '지역 노트의 ‘같은 주 AI 원문 응답 대조’ 카드에서는 화면에 그린 합의 수·순위를, 같은 측정 주 GenRank API v2 결과 응답(results)의 원문(response_text)·언급 목록(entities)·인용 출처 URL(citations)에서 다시 세어 바로 대조할 수 있어요.'),
       h(

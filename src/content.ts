@@ -5,6 +5,7 @@
 import type { Candidate, ModelInfo, RegionNote } from './types';
 import { fmtPct, fmtRank, modelShort } from './ui';
 import { ltcSummaryLines, supportsLtc, type LtcInput } from './ltcRates';
+import { matchNeed } from './needs';
 
 export interface ChecklistItem {
   id: string;
@@ -83,6 +84,7 @@ export interface StoredNote {
   checks: string[];
   memos: Record<string, string>;
   ltc: LtcInput | null;
+  need: string | null;
 }
 
 const LTC_GRADE_IDS = new Set(['1', '2', '3', '4', '5', 'cognition']);
@@ -107,7 +109,7 @@ export function storageKey(note: RegionNote): string {
  * 사용자가 후보를 모두 뺀 상태(빈 배열)는 그대로 존중한다.
  */
 export function loadNote(note: RegionNote, validCheckIds: string[] = []): StoredNote {
-  const fallback: StoredNote = { picked: [...note.topCandidates].slice(0, 3), checks: [], memos: {}, ltc: null };
+  const fallback: StoredNote = { picked: [...note.topCandidates].slice(0, 3), checks: [], memos: {}, ltc: null, need: null };
   try {
     const raw = localStorage.getItem(storageKey(note));
     if (raw === null) return fallback;
@@ -149,7 +151,7 @@ export function loadNote(note: RegionNote, validCheckIds: string[] = []): Stored
       }
     }
 
-    return { picked: picked ?? fallback.picked, checks, memos, ltc: parseLtc(obj.ltc) };
+    return { picked: picked ?? fallback.picked, checks, memos, ltc: parseLtc(obj.ltc), need: typeof obj.need === 'string' ? obj.need : null };
   } catch {
     return fallback;
   }
@@ -182,6 +184,7 @@ export function buildNoteText(
   checks: string[],
   memos: Record<string, string> = {},
   ltc: LtcInput | null = null,
+  needId: string | null = null,
 ): string {
   const content = checklistFor(note.category);
   const lines: string[] = [];
@@ -197,6 +200,24 @@ export function buildNoteText(
   if (ltc && supportsLtc(note.category)) {
     lines.push('');
     ltcSummaryLines(ltc).forEach((line) => lines.push(line));
+  }
+  const needMatch = matchNeed(note, needId);
+  if (needMatch) {
+    lines.push('');
+    lines.push(`상황별 원문 근거 (${needMatch.need.label}): 이번 주 정상 응답 ${needMatch.okResponses}곳 중 ${needMatch.matchedResponses}곳에 이 상황이 나왔어요.`);
+    if (needMatch.matchedResponses === 0) {
+      lines.push('- 이번 주 응답 원문에는 이 상황을 다룬 답변이 없었어요.');
+    } else {
+      needMatch.candidates.forEach((c) => {
+        if (c.count > 0) {
+          const quote = c.snippets[0]?.snippet ? ` · “${c.snippets[0].snippet}”` : '';
+          lines.push(`- ${c.name}: ${needMatch.matchedResponses}곳 중 ${c.count}곳 함께 언급${c.bestRank !== null ? ` (최고 ${c.bestRank}위)` : ''}${quote}`);
+        } else {
+          lines.push(`- ${c.name}: 상황 응답 중 함께 언급 없음`);
+        }
+      });
+      lines.push('※ 상황 키워드는 AI 응답 원문에서 찾은 것이라 의료적 판단이 아니며, 상담 때 직접 확인하세요.');
+    }
   }
   lines.push('');
   lines.push('전화 상담 전에 물어볼 것');

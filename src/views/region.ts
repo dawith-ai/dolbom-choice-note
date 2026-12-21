@@ -21,6 +21,7 @@ import { badgeRow } from './badge';
 import { compareCard } from './compareCard';
 import { ltcCard } from './ltcCard';
 import { rawResponsesCard } from './rawCard';
+import { needsCard } from './needsCard';
 import { ltcSummaryLines, supportsLtc, type LtcInput } from '../ltcRates';
 
 function safeUrl(url: string | null): string | null {
@@ -76,7 +77,9 @@ export async function renderRegion(root: HTMLElement, categoryKey: string, slug:
     reduction: 'none',
   };
   let ltcInput: LtcInput = stored.ltc ?? defaultLtc;
+  let needId: string | null = stored.need;
   const noteLtc = (): LtcInput | null => (supportsLtc(note.category) ? ltcInput : null);
+  const noteNeed = (): string | null => needId;
   let notice = '';
   let othersOpen = false;
   let previewOpen = false;
@@ -228,7 +231,7 @@ export async function renderRegion(root: HTMLElement, categoryKey: string, slug:
     const slots: (Candidate | undefined)[] = [0, 1, 2].map((i) => picked[i]);
 
     const previewPre = h('pre', { tabindex: '-1' });
-    previewPre.textContent = buildNoteText(note, picked, stored.checks, stored.memos, noteLtc());
+    previewPre.textContent = buildNoteText(note, picked, stored.checks, stored.memos, noteLtc(), noteNeed());
     const previewDetails = h(
       'details',
       { class: 'note-preview', open: previewOpen || undefined },
@@ -292,7 +295,7 @@ export async function renderRegion(root: HTMLElement, categoryKey: string, slug:
             if (value.trim()) stored.memos[c.id] = value;
             else delete stored.memos[c.id];
             memoPrint.textContent = value.trim() ? `메모: ${value.trim()}` : '';
-            previewPre.textContent = buildNoteText(note, pickedCandidates(), stored.checks, stored.memos, noteLtc());
+            previewPre.textContent = buildNoteText(note, pickedCandidates(), stored.checks, stored.memos, noteLtc(), noteNeed());
             persist();
           });
           return h(
@@ -352,7 +355,7 @@ export async function renderRegion(root: HTMLElement, categoryKey: string, slug:
             type: 'button',
             'data-focus-key': 'copy-note',
             onclick: async () => {
-              const text = buildNoteText(note, pickedCandidates(), stored.checks, stored.memos, noteLtc());
+              const text = buildNoteText(note, pickedCandidates(), stored.checks, stored.memos, noteLtc(), noteNeed());
               const ok = await copyText(text);
               if (ok) {
                 toast('노트를 복사했어요. 메모장·가족 단체방에 붙여 넣어 보세요');
@@ -618,6 +621,13 @@ export async function renderRegion(root: HTMLElement, categoryKey: string, slug:
         }),
       );
     }
+    const needsNode = needsCard(note, needId, models, (next) => {
+      needId = next;
+      stored.need = next;
+      persist();
+      paint();
+    });
+    if (needsNode) main.appendChild(needsNode);
     main.appendChild(moversCard());
     const othersNode = othersCard();
     if (othersNode) main.appendChild(othersNode);
