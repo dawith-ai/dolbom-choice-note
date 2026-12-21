@@ -1,0 +1,55 @@
+name: Weekly GenRank snapshot
+
+# GenRank.com Korean index is measured weekly (week starts Sunday 00:00 KST) and
+# the run completes early Sunday. We collect on Monday 09:00 KST — never on a
+# Sunday, when the contest key drops to the basic 10/min · 100/day limits.
+on:
+  schedule:
+    - cron: '0 0 * * 1' # Monday 00:00 UTC = 09:00 KST
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: weekly-snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Restore GenRank response cache (ETag revalidation)
+        uses: actions/cache@v4
+        with:
+          path: .cache/genrank
+          key: genrank-cache-${{ github.run_id }}
+          restore-keys: |
+            genrank-cache-
+
+      - name: Collect weekly snapshot (API key from repository secret only)
+        run: node scripts/snapshot.mjs
+        env:
+          GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Commit snapshot
+        run: |
+          git config user.name "Dolbom Choice Note"
+          git config user.email "myjun090@gmail.com"
+          git add public/data
+          if git diff --cached --quiet; then
+            echo "스냅샷 변경 없음 — 커밋하지 않음"
+            exit 0
+          fi
+          git commit -m "chore(snapshot): GenRank weekly snapshot $(TZ=Asia/Seoul date +%F)"
+          git push
