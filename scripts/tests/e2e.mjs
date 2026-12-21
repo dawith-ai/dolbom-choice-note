@@ -437,6 +437,9 @@ async function runDesktop(browser, base) {
     assert.deepEqual(aiRow.map((t) => t.trim()), bankTop.map((c) => `AI ${bankNote.models.length}곳 중 ${c.aiCountWeek}곳`));
     const rateRow = await row('4주 언급률').locator('td b').allTextContents();
     assert.deepEqual(rateRow.map((t) => t.trim()), bankTop.map((c) => `${Math.round(c.mentionRate4w * 100)}%`));
+    const deltaRow = (await row('지난주 대비').locator('td').allTextContents()).join(' | ');
+    assert.equal(deltaRow.includes('++'), false, `지난주 대비 표기: ${deltaRow}`);
+    assert.ok(deltaRow.includes('▲ +1곳'), `증가 표기: ${deltaRow}`);
     assert.ok((await page.locator('.compare-table td.best').count()) >= 1, '앞선 값 강조');
     assert.ok((await page.locator('.compare-table .badge').count()) >= 1, '비교 표 안의 뱃지');
     await noOverflow(page, '1:1 비교 카드');

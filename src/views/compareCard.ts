@@ -7,7 +7,7 @@ import { badgeRow } from './badge';
 
 function deltaText(c: Candidate): string {
   if (c.deltaAiCount === null) return c.prevInTop10 ? '변동 없음' : '지난주 상위 10곳 밖';
-  if (c.deltaAiCount > 0) return `▲ +${deltaLabel(c.deltaAiCount)} (지난주 ${c.aiCountPrev}곳)`;
+  if (c.deltaAiCount > 0) return `▲ ${deltaLabel(c.deltaAiCount)} (지난주 ${c.aiCountPrev}곳)`;
   if (c.deltaAiCount < 0) return `▼ ${Math.abs(c.deltaAiCount)}곳 (지난주 ${c.aiCountPrev}곳)`;
   return `지난주와 같음 (${c.aiCountPrev}곳)`;
 }
