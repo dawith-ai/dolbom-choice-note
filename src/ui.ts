@@ -56,7 +56,6 @@ export function svgIcon(path: string, size = 18): SVGSVGElement {
 export const ICON_BACK = 'M15 18l-6-6 6-6';
 export const ICON_COPY = 'M9 9h10v10H9zM5 15V5h10';
 export const ICON_PRINT = 'M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6z';
-export const ICON_CHECK = 'M20 6L9 17l-5-5';
 
 /** Short labels for the six regional panel surfaces. Full official names stay in `title`. */
 const MODEL_SHORT: Record<string, string> = {
@@ -100,10 +99,6 @@ export function fmtRank(rank: number | null): string {
   return rank === null ? '–' : `${rank}위`;
 }
 
-export function fmtNum(n: number | null): string {
-  return n === null ? '–' : String(n);
-}
-
 export function deltaLabel(delta: number | null): string {
   if (delta === null) return '비교 자료 없음';
   if (delta > 0) return `+${delta}곳`;
@@ -115,15 +110,6 @@ export function weekRangeText(weekStart: string, weekEnd: string): string {
   const e = weekEnd.slice(5).replace('-', '.');
   const s = weekStart.slice(5).replace('-', '.');
   return `${s} ~ ${e}`;
-}
-
-export function hostOf(url: string | null): string {
-  if (!url) return '';
-  try {
-    return new URL(url).hostname.replace(/^www\./, '');
-  } catch {
-    return '';
-  }
 }
 
 /** Today's date in KST as YYYY-MM-DD. */

@@ -39,7 +39,3 @@ export function loadRegionNote(category: string, slug: string): Promise<RegionNo
 export function loadCategorySnapshot(key: string): Promise<CategorySnapshot> {
   return fetchJson<CategorySnapshot>(`categories/${encodeURIComponent(key)}.json`);
 }
-
-export function sourcePageUrl(meta: Meta): string {
-  return meta.sourceUrl;
-}
