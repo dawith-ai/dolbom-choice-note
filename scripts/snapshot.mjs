@@ -129,6 +129,9 @@ async function main() {
     });
     summary.brandCount = meta?.brands ?? null;
     summary.regionalQuestionCount = meta?.regional_questions ?? null;
+    summary.shortName = category.shortName;
+    summary.tagline = category.tagline;
+    summary.emoji = category.emoji;
     categorySummaries.push(summary);
 
     // --- regions that have a question in this category

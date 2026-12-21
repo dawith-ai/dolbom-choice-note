@@ -2,7 +2,7 @@
 
 부모님의 요양원·요양병원·방문요양·산후조리원을 처음 알아보는 40~50대 자녀가, 광고나 지인 소개 대신 AI 6곳이 우리 지역에서 얼마나 겹쳐 추천하는지 확인해 상담 전 비교 후보 3곳과 물어볼 질문을 정리할 때 여는 노트입니다.
 
-- **배포 주소**: https://dolbom-choice-note.vercel.app/
+- **배포 주소**: https://dolbom-choice-note.pages.dev/ (Cloudflare Pages)
 - **데이터 출처**: GenRank.com API v2 (한국 인덱스) · 측정 주 `2026-12-20` · 방법론 v7.2
 - **업종**: 요양원·요양병원(52개 지역) · 방문요양·간병(11개 지역) · 산후조리원·산후도우미(52개 지역)
 
@@ -49,6 +49,15 @@
 
 GenRank.com의 카테고리 `rankings`·`history`·`matrix`는 전국 전용이라 지역에는 쓰지 않았고, 지역 결과는 질문별 `results`·`history`에서만 계산했습니다. 순위·점수를 “GenRank.com의 조사 결과”처럼 바꿔 부르지 않습니다.
 
+## 배포
+
+```bash
+npm run build
+wrangler pages deploy dist --project-name dolbom-choice-note
+```
+
+Vercel 등 다른 정적 호스트에서도 `dist/`를 그대로 서빙하면 됩니다(환경변수·서버 함수 없음).
+
 ## 구조
 
 ```
@@ -93,8 +102,8 @@ cp .env.example .env   # GENRANK_API_KEY=grk_...
 GENRANK_API_KEY=... npm run snapshot
 ```
 
-- 배포(Vercel)에는 환경변수가 필요 없습니다. 정적 파일(`dist/`)만 서빙합니다.
-- GitHub Actions 주간 수집에는 저장소 Secret `GENRANK_API_KEY`가 필요합니다.
+- 정적 배포에는 환경변수가 필요 없습니다. `npm run build` 산출물 `dist/`를 Cloudflare Pages에 그대로 올립니다(`wrangler pages deploy dist --project-name dolbom-choice-note`).
+- GitHub Actions 주간 수집(`.github/workflows/snapshot.yml`)에는 저장소 Secret `GENRANK_API_KEY`가 필요합니다.
 
 ## AI 도구 사용 범위
 
