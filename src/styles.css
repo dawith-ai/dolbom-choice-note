@@ -2367,3 +2367,593 @@ ul, ol {
     animation: none !important;
   }
 }
+
+/* ---------- 돌봄 준비 시트: 1단계 예산 시뮬레이터 ---------- */
+
+.plan-card {
+  border: 1.5px solid var(--accent-soft);
+  background: #fff;
+}
+
+.plan-controls {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.plan-ctc {
+  margin-top: 0;
+}
+
+.plan-noncovered-set {
+  margin: 0;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  display: grid;
+  gap: 8px;
+}
+
+.plan-noncovered-set legend {
+  padding: 0 4px;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.plan-nc-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.plan-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.plan-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
+.plan-nc-amount {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.plan-daily {
+  width: 86px;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-daily:disabled {
+  opacity: 0.45;
+  background: var(--surface-2);
+}
+
+.plan-nc-note {
+  margin-top: 2px;
+}
+
+.plan-budget-field {
+  display: grid;
+  gap: 4px;
+}
+
+.plan-budget-field label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.plan-budget-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.plan-budget-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-summary-hint {
+  margin-top: 10px;
+}
+
+.plan-result {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-softer);
+  border: 1px solid var(--accent-soft);
+}
+
+.plan-result.invalid {
+  background: var(--warn-bg);
+  border-color: #ecd3a0;
+}
+
+.plan-amount-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--accent-ink);
+}
+
+.plan-amount {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  margin: 2px 0 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-breakdown {
+  display: grid;
+  gap: 6px;
+}
+
+.plan-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 8px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: #fff;
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+}
+
+.plan-row-label {
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.plan-row b {
+  font-size: 14.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-row small {
+  flex: 1 1 100%;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.plan-budget-line {
+  margin-top: 9px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.plan-budget-line.fit {
+  color: var(--up);
+}
+
+.plan-budget-line.over {
+  color: var(--down);
+}
+
+.plan-budget-line b {
+  font-weight: 800;
+}
+
+.plan-warning {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--warn-ink);
+}
+
+.plan-notes {
+  margin-top: 9px;
+  display: grid;
+  gap: 4px;
+}
+
+.plan-notes li {
+  position: relative;
+  padding-left: 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.plan-notes li::before {
+  content: '·';
+  position: absolute;
+  left: 2px;
+}
+
+.plan-nonltc-note {
+  font-size: 12.5px;
+  color: var(--ink);
+  margin: 4px 0;
+}
+
+.step-card {
+  background: var(--surface);
+}
+
+/* ---------- 1단계 요약(지역 시트) ---------- */
+
+.plan-summary-card {
+  border-left: 4px solid var(--accent);
+}
+
+.plan-summary-live {
+  margin-top: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.55;
+}
+
+.plan-reopen {
+  margin-top: 8px;
+}
+
+.plan-reopen > summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--accent-ink);
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+}
+
+.plan-reopen .plan-card {
+  margin-top: 8px;
+}
+
+/* ---------- 상담 후보 시트 ---------- */
+
+.order-badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 9px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 800;
+  font-size: 13px;
+}
+
+.evidence-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 8px;
+}
+
+.evidence-count {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.evidence-count b {
+  color: var(--ink);
+  font-size: 15px;
+}
+
+.cand-warning {
+  margin: 0 0 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+/* ---------- 돌봄 조건별 근거: AI 차이·인용 URL ---------- */
+
+.need-pick {
+  margin-left: auto;
+}
+
+.need-models {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.need-cites {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+}
+
+.need-cite-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.need-cites.has-cite .need-cite-badge {
+  background: var(--up-bg);
+  color: var(--up);
+}
+
+.need-cites.no-cite .need-cite-badge {
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.need-cite-list {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.need-cite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: var(--accent-softer);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.need-cite-domain {
+  font-weight: 800;
+  color: var(--accent-ink);
+}
+
+.need-cite-title {
+  color: var(--muted);
+  word-break: break-all;
+}
+
+.need-cite-more {
+  margin-top: 2px;
+}
+
+.need-cite-more summary {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--accent-ink);
+  cursor: pointer;
+}
+
+/* ---------- 3단계 전화 상담 기록지 ---------- */
+
+.call-sheet-card {
+  border: 1.5px solid var(--accent-soft);
+}
+
+.call-form {
+  display: grid;
+  gap: 7px;
+  margin-top: 8px;
+}
+
+.call-field {
+  display: grid;
+  gap: 3px;
+}
+
+.call-field label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.call-input {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.call-input[type='number'] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.call-verdict {
+  margin-top: 9px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  display: grid;
+  gap: 3px;
+}
+
+.call-verdict-badge {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.call-verdict.state-fit {
+  background: var(--up-bg);
+  border-color: #bfe3cf;
+}
+
+.call-verdict.state-fit .call-verdict-badge {
+  background: var(--up);
+  color: #fff;
+}
+
+.call-verdict.state-over {
+  background: var(--down-bg);
+  border-color: #f0c4b8;
+}
+
+.call-verdict.state-over .call-verdict-badge {
+  background: var(--down);
+  color: #fff;
+}
+
+.call-verdict-detail {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.call-row .slot-body {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ---------- 인쇄 시트 (방문·병원 제출용) ---------- */
+
+.print-sheet .print-block {
+  margin-top: 12px;
+  break-inside: avoid;
+}
+
+.print-sheet .print-block h2 {
+  font-size: 13pt;
+  margin-bottom: 4px;
+}
+
+.print-sheet .print-line {
+  font-size: 10pt;
+  line-height: 1.5;
+  color: #222;
+}
+
+.print-sheet .print-call {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border: 1px solid #999;
+  border-radius: 4px;
+  break-inside: avoid;
+}
+
+.print-sheet .print-call-name {
+  font-size: 11pt;
+  font-weight: 800;
+}
+
+.print-sheet .print-call-verdict {
+  font-size: 9.5pt;
+  font-weight: 700;
+}
+
+.print-sheet .print-call-row {
+  font-size: 9.5pt;
+  color: #333;
+}
+
+.print-sheet .print-disclaimer {
+  margin-top: 12px;
+  font-size: 8.5pt;
+  color: #444;
+}
+
+@media print {
+  .evidence-card,
+  .plan-summary-card,
+  .call-sheet-card,
+  .step-card,
+  .plan-card,
+  .share-preview,
+  .slot-remove,
+  .reset-picks,
+  .paper-hide {
+    display: none !important;
+  }
+
+  .print-sheet {
+    display: block !important;
+  }
+
+  .checklist-card {
+    break-inside: auto;
+    border: 0;
+    padding: 0;
+  }
+
+  .ask-box {
+    display: none !important;
+  }
+}
+
+.call-row {
+  align-items: flex-start;
+}
+
+.call-row .slot-num,
+.call-row .slot-remove {
+  margin-top: 2px;
+}
+
+@media print {
+  .print-sheet-host {
+    display: block !important;
+    order: -1;
+  }
+
+  .checklist-card .pill {
+    display: none !important;
+  }
+
+  .checklist-card h2 {
+    font-size: 13pt;
+  }
+}

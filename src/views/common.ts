@@ -55,7 +55,7 @@ export function siteFooter(meta: Meta, options: { questionUrl?: string; extraSou
     h(
       'p',
       { class: 'disclaimer' },
-      'AI 추천은 품질·의료 수준 평가가 아니며 광고가 아닙니다. 합의 수·4주 언급률·평균 순위는 GenRank.com 원수치로부터 계산한 우리 지표예요. 실제 선택은 방문·상담·공식 정보 확인으로 하세요.',
+      'AI 언급은 품질·의료 수준 평가가 아니며 광고가 아닙니다. 근거 응답 수·4주 언급률·평균 언급 순서는 GenRank.com 원수치로부터 계산한 우리 지표예요. 법정 본인부담금은 국민건강보험공단 2026.1.1 기준이고 비급여는 기관 확인 금액이에요. 실제 선택은 방문·상담·공식 정보 확인으로 하세요.',
     ),
     h(
       'nav',

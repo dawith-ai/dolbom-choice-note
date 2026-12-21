@@ -1,12 +1,12 @@
-// 상담 전 후보 2~3곳을 나란히 놓고 1:1로 비교하는 카드.
-// 모든 수치는 같은 지역 노트 스냅샷(candidate)에서만 읽는다.
+// 담은 상담 후보 2~3곳의 근거를 나란히 놓고 비교하는 카드.
+// 모든 수치는 같은 지역 상담 시트 스냅샷(candidate)에서만 읽는다.
 
 import type { Candidate, ModelInfo } from '../types';
-import { h, modelShort, fmtPct, fmtRank, deltaLabel } from '../ui';
+import { h, modelShort, fmtPct, fmtMeanOrder, deltaLabel } from '../ui';
 import { badgeRow } from './badge';
 
 function deltaText(c: Candidate): string {
-  if (c.deltaAiCount === null) return c.prevInTop10 ? '변동 없음' : '지난주 상위 10곳 밖';
+  if (c.deltaAiCount === null) return c.prevInTop10 ? '변동 없음' : '지난주 비교 자료 없음';
   if (c.deltaAiCount > 0) return `▲ ${deltaLabel(c.deltaAiCount)} (지난주 ${c.aiCountPrev}곳)`;
   if (c.deltaAiCount < 0) return `▼ ${Math.abs(c.deltaAiCount)}곳 (지난주 ${c.aiCountPrev}곳)`;
   return `지난주와 같음 (${c.aiCountPrev}곳)`;
@@ -45,7 +45,7 @@ export function compareCard(picked: Candidate[], models: ModelInfo[]): HTMLEleme
   const head = h(
     'div',
     { class: 'section-head' },
-    h('h2', { text: '후보 1:1 비교 카드' }),
+    h('h2', { text: '상담 후보 근거 비교' }),
     h('span', { class: 'pill', text: `${picked.length}/3` }),
   );
 
@@ -56,7 +56,7 @@ export function compareCard(picked: Candidate[], models: ModelInfo[]): HTMLEleme
       head,
       h('p', {
         class: 'muted small compare-hint',
-        text: '후보를 2곳 이상 담으면 여기서 언급 수·4주 언급률·평균 순위·뱃지를 나란히 1:1로 비교할 수 있어요.',
+        text: '후보를 2곳 이상 담으면 여기서 근거 응답 수·AI별 언급 차이·4주 추이·지난주 변동을 나란히 비교할 수 있어요.',
       }),
     );
   }
@@ -71,7 +71,7 @@ export function compareCard(picked: Candidate[], models: ModelInfo[]): HTMLEleme
       h(
         'tr',
         null,
-        h('th', { scope: 'col', class: 'compare-metric-col', text: '비교 항목' }),
+        h('th', { scope: 'col', class: 'compare-metric-col', text: '근거 항목' }),
         ...picked.map((c) => h('th', { scope: 'col' }, h('span', { class: 'compare-name', text: c.name }))),
       ),
     ),
@@ -83,12 +83,12 @@ export function compareCard(picked: Candidate[], models: ModelInfo[]): HTMLEleme
         picked.map((c) => badgeRow(c, modelCount) ?? h('span', { class: 'muted small', text: '해당 없음' })),
       ),
       metricRow(
-        '이번 주 언급 AI',
-        picked.map((c) => h('b', { text: `AI ${modelCount}곳 중 ${c.aiCountWeek}곳` })),
+        '근거 응답 수',
+        picked.map((c) => h('b', { text: `같은 주 응답 ${modelCount}곳 중 ${c.aiCountWeek}곳` })),
         flags.aiCount,
       ),
       metricRow(
-        'AI별 이번 주 순위',
+        'AI별 언급 차이',
         picked.map((c) =>
           h(
             'span',
@@ -98,9 +98,9 @@ export function compareCard(picked: Candidate[], models: ModelInfo[]): HTMLEleme
               const on = Boolean(pm?.rankWeek);
               return h(
                 'span',
-                { class: `compare-chip${on ? ' on' : ''}`, title: `${m.name}: ${on ? `${pm?.rankWeek}위` : '미언급'}` },
+                { class: `compare-chip${on ? ' on' : ''}`, title: `${m.name}: ${on ? `답변에서 ${pm?.rankWeek}번째` : '미언급'}` },
                 h('span', { text: modelShort(m.id, m.name) }),
-                h('b', { text: on ? `${pm?.rankWeek}위` : '-' }),
+                h('b', { text: on ? `${pm?.rankWeek}번째` : '-' }),
               );
             }),
           ),
@@ -111,9 +111,9 @@ export function compareCard(picked: Candidate[], models: ModelInfo[]): HTMLEleme
         picked.map((c) => h('span', null, h('b', { text: fmtPct(c.mentionRate4w) }), h('small', { text: ` ${c.mentions4w}/${c.trials4w}회` }))),
         flags.rate,
       ),
-      metricRow('4주 평균 순위', picked.map((c) => fmtRank(c.meanRank4w)), flags.meanRank),
-      metricRow('이번 주 평균 순위', picked.map((c) => fmtRank(c.avgRankWeek)), flags.weekRank),
-      metricRow('이번 주 최고 순위', picked.map((c) => fmtRank(c.bestRankWeek)), flags.bestRank),
+      metricRow('4주 평균 언급 순서', picked.map((c) => fmtMeanOrder(c.meanRank4w)), flags.meanRank),
+      metricRow('이번 주 평균 언급 순서', picked.map((c) => fmtMeanOrder(c.avgRankWeek)), flags.weekRank),
+      metricRow('답변 내 최고 언급 순서', picked.map((c) => fmtMeanOrder(c.bestRankWeek)), flags.bestRank),
       metricRow('지난주 대비', picked.map((c) => deltaText(c))),
       metricRow(
         '4주 추이 (언급 AI 수)',
@@ -128,9 +128,9 @@ export function compareCard(picked: Candidate[], models: ModelInfo[]): HTMLEleme
     head,
     h('p', {
       class: 'muted small',
-      text: '담은 후보끼리 같은 기준으로 나란히 비교해요. 파란 칸은 그 항목에서 가장 앞선 후보예요. 언급 수와 순위는 품질 점수가 아니에요.',
+      text: '담은 후보끼리 같은 근거 기준으로 나란히 비교해요. 파란 칸은 그 항목에서 근거가 더 많은 후보예요. 언급 수와 언급 순서는 품질 점수가 아니에요.',
     }),
     h('div', { class: 'compare-scroll' }, table),
-    h('p', { class: 'muted small', text: '담기·빼기는 위 후보 카드나 상담 전 비교 후보 3곳에서 바꿀 수 있어요.' }),
+    h('p', { class: 'muted small', text: '담기·빼기는 위 후보 카드나 원문 근거 카드에서 바꿀 수 있어요.' }),
   );
 }

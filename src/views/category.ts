@@ -8,14 +8,6 @@ function safeUrl(url: string | null): string | null {
   return /^https?:\/\//i.test(url) ? url : null;
 }
 
-function deltaText(rank: number, previous: number | null): { text: string; cls: string } {
-  if (previous === null) return { text: '신규', cls: 'flat' };
-  const d = previous - rank;
-  if (d > 0) return { text: `▲ ${d}`, cls: 'up' };
-  if (d < 0) return { text: `▼ ${Math.abs(d)}`, cls: 'down' };
-  return { text: '-', cls: 'flat' };
-}
-
 export async function renderCategory(root: HTMLElement, key: string): Promise<void> {
   const meta: Meta = await loadMeta();
   const catMeta = meta.categories.find((c) => c.key === key);
@@ -41,7 +33,7 @@ export async function renderCategory(root: HTMLElement, key: string): Promise<vo
   };
 
   const page = h('div', { class: 'page category-page' });
-  page.appendChild(topBar(catMeta?.shortName ?? snap.name, `전국 흐름 · 측정 주 ${snap.weekStart}`, '#/'));
+  page.appendChild(topBar(catMeta?.shortName ?? snap.name, `전국 인용 출처·질문 수요 · 측정 주 ${snap.weekStart}`, '#/'));
 
   const main = h('main', { class: 'region-main', id: 'main-content', tabindex: '-1' });
 
@@ -51,11 +43,11 @@ export async function renderCategory(root: HTMLElement, key: string): Promise<vo
       'section',
       { class: 'question-hero' },
       h('p', { class: 'eyebrow', text: `전국 ${snap.name} · 질문 ${snap.questions.length}개` }),
-      h('h1', { class: 'question-text', text: `${catMeta?.shortName ?? snap.name} 전국 흐름` }),
+      h('h1', { class: 'question-text', text: `${catMeta?.shortName ?? snap.name} 전국 인용 출처와 질문 수요` }),
       h(
         'p',
         { class: 'question-lede' },
-        `지역별 노트와 같은 GenRank 한국 인덱스에서, 전국 단위로 AI가 인용한 출처와 4주 순위 변화, 질문 검색 수요를 함께 봐요.`,
+        '지역별 상담 시트와 같은 GenRank 한국 인덱스에서, 전국 단위로 응답이 근거로 링크한 인용 출처와 질문 검색 수요를 함께 봐요. 상담 전에 공공기관·목록 사이트 출처가 어디에 많이 쓰이는지 확인하는 데 써요.',
       ),
       h(
         'div',
@@ -65,53 +57,6 @@ export async function renderCategory(root: HTMLElement, key: string): Promise<vo
         h('span', { class: 'source-chip', text: '출처: GenRank.com' }),
       ),
       staleBanner(meta),
-    ),
-  );
-
-  // ---- national rankings
-  const historyByName = new Map(snap.history.entities.map((e) => [e.name, e]));
-  const weeks = snap.history.weeks;
-  const rankRows = snap.rankings.slice(0, 15).map((r) => {
-    const d = deltaText(r.rank, r.previousRank);
-    const hist = historyByName.get(r.name);
-    return h(
-      'li',
-      { class: 'rank-row' },
-      h('span', { class: 'rank-num', text: String(r.rank) }),
-      h(
-        'div',
-        { class: 'rank-body' },
-        h('div', { class: 'rank-top' }, h('strong', { text: r.name }), h('span', { class: `delta ${d.cls}`, text: d.text })),
-        hist
-          ? h(
-              'div',
-              { class: 'rank-spark', 'aria-label': '4주 순위' },
-              ...weeks.map((w, i) =>
-                h(
-                  'span',
-                  { class: `spark-cell${i === weeks.length - 1 ? ' now' : ''}`, title: `${w.weekStart} · 방법론 ${w.methodologyVersion ?? '-'}` },
-                  h('small', { text: w.weekStart.slice(5) }),
-                  h('b', { text: hist.ranks[i] === null ? '-' : `${hist.ranks[i]}위` }),
-                ),
-              ),
-            )
-          : null,
-      ),
-    );
-  });
-
-  main.appendChild(
-    h(
-      'section',
-      { class: 'card' },
-      h('div', { class: 'section-head' }, h('h2', { text: '전국 순위와 4주 변화' }), h('span', { class: 'pill', text: '상위 15곳' })),
-      h('p', { class: 'muted small', text: `GenRank 전국 ${snap.name} 순위(공식)와 지난주 순위 변동, 최근 4주 순위예요. 지역 순위는 제공되지 않아 지역별 결과는 질문 응답으로 따로 계산해요.` }),
-      h('ol', { class: 'rank-list' }, ...rankRows),
-      h(
-        'p',
-        { class: 'muted small' },
-        `주별 방법론: ${weeks.map((w) => `${w.weekStart.slice(5)} v${w.methodologyVersion ?? '-'}`).join(' · ')}. 7.x 방법론은 서로 비교할 수 있어요.`,
-      ),
     ),
   );
 
@@ -136,7 +81,7 @@ export async function renderCategory(root: HTMLElement, key: string): Promise<vo
         'div',
         { class: 'cite-head' },
         h('span', { class: 'cite-domain', text: d.domain }),
-        h('span', { class: 'cite-meta', text: `${CITATION_TYPE_KO[d.type] ?? d.type} · AI 답변 중 ${d.responses}개 인용 · ${d.models}개 AI` }),
+        h('span', { class: 'cite-meta', text: `${CITATION_TYPE_KO[d.type] ?? d.type} · 응답 중 ${d.responses}개 인용 · ${d.models}개 AI` }),
       ),
       h('div', { class: 'cite-models', text: modelParts.join(' · ') }),
       d.urls[0]?.title ? h('div', { class: 'cite-title', text: d.urls[0].title }) : null,
@@ -151,7 +96,7 @@ export async function renderCategory(root: HTMLElement, key: string): Promise<vo
       'li',
       null,
       h('span', { class: 'mover-badge flat', text: prefix }),
-      h('span', { class: 'mover-text' }, h('strong', { text: d.domain }), h('small', { text: `${CITATION_TYPE_KO[d.type ?? 'other'] ?? d.type ?? '기타'} · ${d.responses}개 답변` })),
+      h('span', { class: 'mover-text' }, h('strong', { text: d.domain }), h('small', { text: `${CITATION_TYPE_KO[d.type ?? 'other'] ?? d.type ?? '기타'} · ${d.responses}개 응답` })),
     );
   const moverItems: HTMLElement[] = [];
   snap.citationMovers.newDomains.slice(0, 3).forEach((d) => moverItems.push(moverChip(d, '새로 등장')));
@@ -186,7 +131,7 @@ export async function renderCategory(root: HTMLElement, key: string): Promise<vo
             h('h3', { text: `지난주(${snap.citationMovers.prevWeekStart})와 비교` }),
             moverItems.length
               ? h('ul', { class: 'mover-items' }, ...moverItems.slice(0, 6))
-              : h('p', { class: 'muted small', text: '지난주와 비교해 눈에 띄는 인용 변화가 없어요.' }),
+              : h('p', { class: 'muted small', text: '지난주와 비교해 두드러진 인용 변화가 없어요.' }),
           )
         : null,
     ),
@@ -229,8 +174,8 @@ export async function renderCategory(root: HTMLElement, key: string): Promise<vo
     h(
       'section',
       { class: 'card' },
-      h('a', { class: 'btn btn-ghost btn-block', href: '#/', text: '← 지역별 돌봄 선택 노트로 가기' }),
-      h('p', { class: 'muted small', text: '지역을 고르면 AI 6곳의 합의 결과와 상담 전 후보 3곳을 정리할 수 있어요.' }),
+      h('a', { class: 'btn btn-ghost btn-block', href: '#/', text: '← 지역별 돌봄 준비 시트로 가기' }),
+      h('p', { class: 'muted small', text: '지역을 고르면 돌봄 조건별 원문 근거와 전화 상담 기록지를 만들 수 있어요.' }),
     ),
   );
 

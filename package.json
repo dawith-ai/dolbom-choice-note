@@ -2,7 +2,7 @@
   "name": "dolbom-choice-note",
   "private": true,
   "version": "0.1.0",
-  "description": "우리 지역 요양·돌봄 시설을 AI 6곳이 얼마나 겹쳐 추천하는지 비교하고, 상담 전 후보 3곳과 물어볼 질문을 정리하는 노트 (GenRank API 기반)",
+  "description": "부모님 요양 준비 시트: 장기요양 월 예상 비용 계산(1단계), 돌봄 조건별 응답 원문 근거·인용 출처 검증(2단계), 전화 상담 기록지·예산 적합성 판정·가족 공유·인쇄 시트(3단계) (GenRank API 기반)",
   "type": "module",
   "scripts": {
     "dev": "vite",

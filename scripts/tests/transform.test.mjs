@@ -34,7 +34,7 @@ function regionResults() {
     methodology_version: '7.2',
     models,
     responses: [
-      { model_id: M.gpt, status: 'ok', measured_at: '2026-12-20T01:02:00Z', week_start: WEEK, route: 'api', response_text: '강남 요양병원 추천 — 1. 메디움강남요양병원 2. 청담힐요양병원', entities: [{ ...E1, rank: 1 }, { ...E2, rank: 2 }], citations: [{ url: 'https://blog.naver.com/x/1', domain: 'blog.naver.com', title: '블로그', type: 'portal' }] },
+      { model_id: M.gpt, status: 'ok', measured_at: '2026-12-20T01:02:00Z', week_start: WEEK, route: 'api', response_text: '강남 요양병원 추천 \u2014 1. 메디움강남요양병원 2. 청담힐요양병원', entities: [{ ...E1, rank: 1 }, { ...E2, rank: 2 }], citations: [{ url: 'https://blog.naver.com/x/1', domain: 'blog.naver.com', title: '블로그', type: 'portal' }] },
       { model_id: M.claude, status: 'ok', measured_at: '2026-12-20T01:03:00Z', week_start: WEEK, route: 'api', response_text: '청담힐요양병원, 메디움강남요양병원, 포레스트요양병원 순으로 납습니다.', entities: [{ ...E2, rank: 1 }, { ...E1, rank: 2 }, { ...E3, rank: 3 }], citations: [{ url: 'https://blog.naver.com/y/2', domain: 'blog.naver.com', title: '블로그2', type: 'portal' }, { url: 'https://www.hira.or.kr/a', domain: 'hira.or.kr', title: '심평원', type: 'public' }] },
       { model_id: M.gemini, status: 'ok', measured_at: '2026-12-20T01:04:00Z', week_start: WEEK, route: 'api', response_text: '메디움강남요양병원을 우선 살펴보세요.', entities: [{ ...E1, rank: 1 }], citations: [{ url: 'https://blog.naver.com/z/3', domain: 'blog.naver.com', title: '블로그3', type: 'portal' }] },
       { model_id: M.google, status: 'ok', measured_at: '2026-12-20T01:05:00Z', week_start: WEEK, route: 'serp', response_text: '네이처요양병원과 메디움강남요양병원이 언급됩니다.', entities: [{ ...E4, rank: 1 }, { ...E1, rank: 3 }], citations: [{ url: 'https://www.hira.or.kr/b', domain: 'hira.or.kr', title: '심평원2', type: 'public' }] },
@@ -191,8 +191,8 @@ test('summarizeRegion derives agreement, 4-week stats, history and citations', (
 });
 
 test('cleanDashes removes em/en dash and horizontal bar from displayed text', () => {
-  assert.equal(cleanDashes('메디움강남요양병원 — 1위'), '메디움강남요양병원 · 1위');
-  assert.equal(cleanDashes('A – B ― C'), 'A · B · C');
+  assert.equal(cleanDashes('메디움강남요양병원 \u2014 1위'), '메디움강남요양병원 · 1위');
+  assert.equal(cleanDashes('A \u2013 B \u2015 C'), 'A · B · C');
   assert.equal(cleanDashes('대시 없음: 1위'), '대시 없음: 1위');
   assert.equal(cleanDashes(null), null);
 });

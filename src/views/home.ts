@@ -4,6 +4,9 @@ import { h, weekRangeText } from '../ui';
 import { brandMark, siteFooter, staleBanner } from './common';
 import { guideForQuery, normalizeQuery } from '../regionGuide';
 import { guidePanel } from './guide';
+import { planCard } from './planCard';
+import { loadPlan, savePlan } from '../planStore';
+import type { PlanState } from '../ltcRates';
 
 const SIDO_ORDER = [
   '서울특별시', '부산광역시', '대구광역시', '인천광역시', '광주광역시', '대전광역시', '울산광역시', '세종특별자치시',
@@ -48,6 +51,7 @@ function matchesQuery(region: RegionSlim, query: string): boolean {
 
 export async function renderHome(root: HTMLElement): Promise<void> {
   const meta = await loadMeta();
+  let plan: PlanState = loadPlan();
   let activeKey = meta.categories.find((c) => c.key === lastCategoryKey)?.key ?? meta.categories[0]?.key ?? '';
   let query = '';
   let pendingFocus: string | null = null;
@@ -58,7 +62,7 @@ export async function renderHome(root: HTMLElement): Promise<void> {
 
   function regionChip(region: RegionSlim): HTMLElement {
     const sub = region.topName
-      ? `${region.topName}${region.topAiCount !== null ? ` · AI ${region.topAiCount}/6` : ''}`
+      ? `${region.topName}${region.topAiCount !== null ? ` · 근거 응답 ${region.topAiCount}/6` : ''}`
       : '후보 없음';
     return h(
       'a',
@@ -96,38 +100,6 @@ export async function renderHome(root: HTMLElement): Promise<void> {
     );
   }
 
-  function moversSection(): HTMLElement | null {
-    if (!meta.movers.length) return null;
-    const titleOf = (key: string) => meta.categories.find((c) => c.key === key)?.shortName ?? key;
-    return h(
-      'section',
-      { class: 'card movers-card' },
-      h('div', { class: 'section-head' }, h('h2', { text: '이번 주 가장 많이 오른 후보' }), h('span', { class: 'pill', text: '지난주 대비' })),
-      h(
-        'ul',
-        { class: 'mover-list' },
-        ...meta.movers.map((m) =>
-          h(
-            'li',
-            null,
-            h(
-              'a',
-              { class: 'mover-row', href: `#/r/${encodeURIComponent(m.category)}/${encodeURIComponent(m.regionSlug)}` },
-              h('span', { class: 'mover-delta', text: `+${m.deltaAiCount}` }),
-              h(
-                'span',
-                { class: 'mover-text' },
-                h('strong', { text: m.name }),
-                h('small', { text: `${m.regionName} · ${titleOf(m.category)} · AI 6곳 중 ${m.aiCountWeek}곳` }),
-              ),
-            ),
-          ),
-        ),
-      ),
-      h('p', { class: 'muted small', text: '지난주보다 더 많은 AI가 언급한 곳이에요. 품질 순위가 아니에요.' }),
-    );
-  }
-
   function captureFocusKey(): string | null {
     const el = document.activeElement as HTMLElement | null;
     return el?.dataset?.focusKey ?? null;
@@ -154,15 +126,15 @@ export async function renderHome(root: HTMLElement): Promise<void> {
         h(
           'div',
           { class: 'brand-row' },
-          h('span', { class: 'brand' }, brandMark(), h('span', { class: 'brand-name', text: '돌봄 선택 노트' })),
+          h('span', { class: 'brand' }, brandMark(), h('span', { class: 'brand-name', text: '돌봄 준비 시트' })),
           h('a', { class: 'quiet-link', href: '#/about', text: '방법론·안내' }),
         ),
-        h('p', { class: 'hero-target', text: '부모님 요양·출산 돌봄을 처음 알아보는 40~50대 보호자를 위한 상담 전 비교 노트' }),
-        h('h1', { class: 'hero-title' }, '우리 지역 요양·돌봄,', h('br'), 'AI 6곳이 같은 곳을 말하나'),
+        h('p', { class: 'hero-target', text: '부모님 요양을 처음 알아보는 40~50대 보호자를 위한 준비 시트' }),
+        h('h1', { class: 'hero-title' }, '부모님 요양 준비 시트', h('br'), '장기요양 비용 계산부터 입소 상담 기록까지'),
         h(
           'p',
           { class: 'hero-lede' },
-          '광고·지인 소개에 의존하지 않고, 전화 상담 전에 후보 3곳과 물어볼 질문을 추립니다. AI 6곳이 우리 지역에서 겹쳐 언급한 기관과 합의 수를 확인하고, 장기요양 예상 본인부담금까지 노트에 적어 가족과 나누세요.',
+          '장기요양등급과 감경 유형·이용 형태를 고르면 국민건강보험공단 2026 기준 월 예상 예산이 바로 나옵니다. 이어서 돌봄 조건에 맞는 응답 원문 근거와 인용 출처를 확인하고, 전화 상담 기록과 가족 공유·인쇄 시트까지 한 번에 정리하세요.',
         ),
         h(
           'div',
@@ -209,7 +181,6 @@ export async function renderHome(root: HTMLElement): Promise<void> {
         }, h('span', { class: 'tab-emoji', text: c.emoji }), h('span', { text: c.shortName })),
       ),
     );
-    container.appendChild(tabs);
 
     // ---- picker
     const input = h('input', {
@@ -300,39 +271,57 @@ export async function renderHome(root: HTMLElement): Promise<void> {
       h(
         'main',
         { class: 'home-main', id: 'main-content', tabindex: '-1' },
+        planCard(
+          plan,
+          (next) => {
+            plan = next;
+            savePlan(next);
+          },
+          { ltcApplicable: true },
+        ),
         h(
           'section',
           { class: 'card picker-card' },
           h(
             'div',
             { class: 'section-head' },
-            h('h2', { text: cat.tagline }),
+            h('h2', { text: '2단계 · 지역과 돌봄 조건 고르기' }),
             h('span', { class: 'pill', text: `${cat.regionCount}개 지역` }),
           ),
+          tabs,
           h(
             'p',
             { class: 'muted small' },
             `이번 주 GenRank 한국 인덱스에서 ${cat.name} 지역 질문이 측정된 ${cat.regionCount}개 지역이에요. ` +
-              '지역을 누르면 AI 6곳의 합의 결과와 상담 전 후보 3곳을 정리해 드려요. 목록에 없는 구는 가까운 측정 지역으로 안내해요.',
+              '지역을 누르면 돌봄 조건별 원문 근거·인용 출처와 전화 상담 기록지가 한 장에 정리돼요. 목록에 없는 구는 가까운 측정 지역으로 안내해요.',
           ),
           h('div', { class: 'search-row' }, input, clearBtn),
           countEl,
           gridHost,
         ),
-        moversSection(),
         h(
           'section',
-          { class: 'card national-card' },
-          h('div', { class: 'section-head' }, h('h2', { text: '전국 흐름도 볼 수 있어요' }), h('span', { class: 'pill', text: cat.shortName })),
+          { class: 'card step-card' },
+          h('div', { class: 'section-head' }, h('h2', { text: '3단계 · 전화 상담 기록지 & 가족 공유 시트' }), h('span', { class: 'pill', text: '지역 시트 안에서' })),
           h(
             'p',
             { class: 'muted small' },
-            `전국 기준 ${cat.name} 상위 3곳: ${cat.leaders.map((l) => l.name).join(', ') || '-'}. 이번 주 AI가 인용한 출처와 4주 순위 변화를 전국 단위로 볼 수 있어요.`,
+            '지역 시트에서 상담 후보를 최대 3곳 담으면 공실·대기 기간, 실제 확인된 월 비급여 비용, 면회·식사·프로그램 메모를 적는 기록지가 생겨요. 1단계 예산과 비교해 적정·초과를 자동으로 판정하고, 가족 카톡 공유용 요약문과 방문·병원 제출용 인쇄 시트로 내보내요.',
+          ),
+        ),
+        h(
+          'section',
+          { class: 'card national-card' },
+          h('div', { class: 'section-head' }, h('h2', { text: '전국 인용 출처와 질문 수요' }), h('span', { class: 'pill', text: cat.shortName })),
+          h(
+            'p',
+            { class: 'muted small' },
+            `전국 기준 ${cat.name} 질문 ${cat.nationalQuestionCount}개와 이번 주 응답 ${meta.modelsNational.length}곳이 인용한 출처, 질문 검색 수요를 전국 단위로 볼 수 있어요.`,
           ),
           h(
             'a',
             { class: 'btn btn-ghost btn-block', href: `#/c/${encodeURIComponent(cat.key)}` },
-            `${cat.shortName} 전국 순위·인용 출처 보기 →`,
+            `${cat.shortName} 전국 인용 출처·질문 수요 보기 →`,
           ),
         ),
       ),

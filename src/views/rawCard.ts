@@ -1,9 +1,9 @@
-// 같은 주(측정 주) GenRank API v2 응답 원문 대조 카드.
-// 화면에 그린 합의 수와 순위를, 같은 주 `results` 응답의 response_text·entities·citations에서
+// 같은 주(측정 주) GenRank API v2 응답 원문 검증 카드.
+// 화면에 적은 근거 응답 수를, 같은 주 `results` 응답의 response_text·entities·citations에서
 // 다시 세어 바로 대조한다. 모든 값은 스냅샷의 note.responses·note.candidates에서만 읽는다.
 
 import type { ModelInfo, RegionNote } from '../types';
-import { h, modelShort, CITATION_TYPE_KO } from '../ui';
+import { h, modelShort, CITATION_TYPE_KO, cleanDashText } from '../ui';
 
 function safeUrl(url: string | null): string | null {
   if (!url) return null;
@@ -25,7 +25,7 @@ export interface RawAgreement {
   match: boolean;
 }
 
-/** 화면의 합의 수(candidate.aiCountWeek)와 같은 주 원문 응답에서 다시 센 수를 비교한다. */
+/** 화면의 근거 응답 수(candidate.aiCountWeek)와 같은 주 원문 응답에서 다시 센 수를 비교한다. */
 export function verifyRawAgreement(note: RegionNote): RawAgreement[] {
   const nameOf = new Map<string, string>();
   for (const m of note.models) nameOf.set(m.id, modelShort(m.id, m.name));
@@ -72,7 +72,7 @@ function responseDetails(r: RegionNote['responses'][number], model: ModelInfo | 
         { class: 'raw-cites' },
         ...r.citations.map((c) => {
           const href = safeUrl(c.url);
-          const label = [c.domain ?? '출처', c.title].filter(Boolean).join(' · ');
+          const label = cleanDashText([c.domain ?? '출처', c.title].filter(Boolean).join(' · '));
           return h(
             'li',
             null,
@@ -129,7 +129,7 @@ export function rawResponsesCard(note: RegionNote): HTMLElement {
       h(
         'span',
         { class: 'raw-check-nums' },
-        `화면 AI ${note.models.length}곳 중 `,
+        `화면 근거 응답 ${note.models.length}곳 중 `,
         h('b', { text: `${a.screen}곳` }),
         ' · 같은 주 원문 응답에서 다시 센 수 ',
         h('b', { class: 'raw-counted', text: `${a.counted}곳` }),
@@ -145,13 +145,13 @@ export function rawResponsesCard(note: RegionNote): HTMLElement {
     h(
       'div',
       { class: 'section-head' },
-      h('h2', { text: '같은 주 AI 원문 응답 대조' }),
+      h('h2', { text: '같은 주 응답 원문 검증' }),
       h('span', { class: 'pill', text: `측정 주 ${note.weekStart} · 원문 ${note.responses.length}곳` }),
     ),
     h(
       'p',
       { class: 'muted small' },
-      `화면의 합의 수가 같은 주(${note.weekStart}) GenRank API v2 결과 응답의 원문과 언급 목록, 인용 출처 URL에 그대로 있는지 여기서 바로 대조해요. 아래 대조는 원문 응답을 다시 세어 화면 숫자와 비교한 결과예요.`,
+      `화면의 근거 응답 수가 같은 주(${note.weekStart}) GenRank API v2 결과 응답의 원문과 언급 목록, 인용 출처 URL에 그대로 있는지 여기서 바로 대조해요. 아래 대조는 원문 응답을 다시 세어 화면 숫자와 비교한 결과예요.`,
     ),
     h(
       'div',

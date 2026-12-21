@@ -96,7 +96,11 @@ export function fmtPct(rate: number | null): string {
 }
 
 export function fmtRank(rank: number | null): string {
-  return rank === null ? '-' : `${rank}위`;
+  return rank === null ? '-' : `${rank}번째`;
+}
+
+export function fmtMeanOrder(mean: number | null): string {
+  return mean === null ? '-' : `${mean}번째`;
 }
 
 export function deltaLabel(delta: number | null): string {
@@ -119,6 +123,11 @@ export function todayKst(): string {
 
 export function isStale(weekEnd: string): boolean {
   return todayKst() > weekEnd;
+}
+
+/** API가 준 외부 제목에 남은 긴 줄표를 가운뎃점으로 바꿔 표시한다. */
+export function cleanDashText(text: string): string {
+  return text.replace(/[\u2014\u2013\u2015]/g, '·');
 }
 
 export function toast(message: string): void {
