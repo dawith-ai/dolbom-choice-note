@@ -2,6 +2,8 @@ import { loadMeta } from '../data';
 import type { CategoryIndex, RegionSlim } from '../types';
 import { h, weekRangeText } from '../ui';
 import { brandMark, siteFooter, staleBanner } from './common';
+import { guideForQuery, normalizeQuery } from '../regionGuide';
+import { guidePanel } from './guide';
 
 const SIDO_ORDER = [
   '서울특별시', '부산광역시', '대구광역시', '인천광역시', '광주광역시', '대전광역시', '울산광역시', '세종특별자치시',
@@ -10,10 +12,45 @@ const SIDO_ORDER = [
 
 let lastCategoryKey: string | null = null;
 
+const REGION_ALIASES: Record<string, string[]> = {
+  'gg-ilsan': ['일산', '일산동구', '일산서구'],
+  'gg-bundang': ['분당', '판교'],
+  'gg-dongtan': ['동탄'],
+  'incheon-songdo': ['송도'],
+  'daejeon-dunsan': ['둔산'],
+  'incheon-bupyeong': ['부평'],
+  'busan-haeundae': ['해운대'],
+  'seoul-yeongdeungpo': ['여의도'],
+};
+
+function haystack(region: RegionSlim): string {
+  const stripped = region.fullName.replace(/(특별시|광역시|특별자치시|특별자치도|시|군|구|도)/g, ' ');
+  const raw = [
+    region.fullName,
+    region.sidoName,
+    region.name,
+    region.topName ?? '',
+    region.slug.replace(/-/g, ' '),
+    stripped,
+    ...(REGION_ALIASES[region.slug] ?? []),
+  ].join(' ');
+  return normalizeQuery(raw);
+}
+
+function matchesQuery(region: RegionSlim, query: string): boolean {
+  const q = normalizeQuery(query);
+  if (!q) return true;
+  const hay = haystack(region);
+  if (hay.includes(q)) return true;
+  const tokens = query.trim().toLowerCase().split(/\s+/).map((t) => normalizeQuery(t)).filter(Boolean);
+  return tokens.length > 1 && tokens.every((t) => hay.includes(t));
+}
+
 export async function renderHome(root: HTMLElement): Promise<void> {
   const meta = await loadMeta();
   let activeKey = meta.categories.find((c) => c.key === lastCategoryKey)?.key ?? meta.categories[0]?.key ?? '';
   let query = '';
+  let pendingFocus: string | null = null;
 
   function category(): CategoryIndex {
     return meta.categories.find((c) => c.key === activeKey) ?? meta.categories[0];
@@ -29,24 +66,12 @@ export async function renderHome(root: HTMLElement): Promise<void> {
         class: 'region-chip',
         href: `#/r/${encodeURIComponent(activeKey)}/${encodeURIComponent(region.slug)}`,
       },
-      h('span', { class: 'region-chip-name', text: region.name }),
+      h('span', { class: 'region-chip-top' }, h('span', { class: 'region-chip-name', text: region.name })),
       h('span', { class: 'region-chip-sub', text: sub }),
     );
   }
 
-  function regionGrid(cat: CategoryIndex): HTMLElement {
-    const q = query.trim().toLowerCase();
-    const filtered = q
-      ? cat.regions.filter((r) => `${r.fullName} ${r.sidoName} ${r.name} ${r.topName ?? ''}`.toLowerCase().includes(q))
-      : cat.regions;
-    if (filtered.length === 0) {
-      return h(
-        'div',
-        { class: 'empty-state' },
-        h('p', { text: `“${query.trim()}”에 맞는 지역이 없어요.` }),
-        h('p', { class: 'muted small', text: `이 업종은 ${cat.regionCount}개 지역에서 측정 중이에요. 다른 구·시 이름으로 찾아보세요.` }),
-      );
-    }
+  function regionGroupsHtml(filtered: RegionSlim[]): HTMLElement {
     const groups = new Map<string, RegionSlim[]>();
     for (const region of filtered) {
       if (!groups.has(region.sidoName)) groups.set(region.sidoName, []);
@@ -103,9 +128,22 @@ export async function renderHome(root: HTMLElement): Promise<void> {
     );
   }
 
+  function captureFocusKey(): string | null {
+    const el = document.activeElement as HTMLElement | null;
+    return el?.dataset?.focusKey ?? null;
+  }
+
+  function restoreFocus(key: string | null): void {
+    if (!key) return;
+    const target = root.querySelector<HTMLElement>(`[data-focus-key="${key.replace(/"/g, '\\"')}"]`);
+    if (target) target.focus({ preventScroll: true });
+  }
+
   function paint(): void {
     const cat = category();
     lastCategoryKey = cat.key;
+    const focusKey = pendingFocus ?? captureFocusKey();
+    pendingFocus = null;
     const container = h('div', { class: 'page home' });
 
     // ---- hero
@@ -136,47 +174,131 @@ export async function renderHome(root: HTMLElement): Promise<void> {
       ),
     );
 
-    // ---- tabs
-    container.appendChild(
-      h(
-        'nav',
-        { class: 'tabs', role: 'tablist', 'aria-label': '돌봄 업종 선택' },
-        ...meta.categories.map((c) =>
-          h('button', {
-            class: `tab${c.key === activeKey ? ' active' : ''}`,
-            type: 'button',
-            role: 'tab',
-            'aria-selected': c.key === activeKey ? 'true' : 'false',
-            onclick: () => {
-              activeKey = c.key;
-              paint();
-            },
-          }, h('span', { class: 'tab-emoji', text: c.emoji }), h('span', { text: c.shortName })),
-        ),
+    // ---- tabs (roving focus with arrow keys)
+    const tabs = h(
+      'nav',
+      { class: 'tabs', role: 'tablist', 'aria-label': '돌봄 업종 선택' },
+      ...meta.categories.map((c, index) =>
+        h('button', {
+          class: `tab${c.key === activeKey ? ' active' : ''}`,
+          type: 'button',
+          role: 'tab',
+          'aria-selected': c.key === activeKey ? 'true' : 'false',
+          tabindex: c.key === activeKey ? '0' : '-1',
+          'data-focus-key': `tab-${c.key}`,
+          onclick: () => {
+            pendingFocus = `tab-${c.key}`;
+            activeKey = c.key;
+            paint();
+          },
+          onkeydown: (event: Event) => {
+            const e = event as KeyboardEvent;
+            let next = -1;
+            if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (index + 1) % meta.categories.length;
+            else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (index - 1 + meta.categories.length) % meta.categories.length;
+            else if (e.key === 'Home') next = 0;
+            else if (e.key === 'End') next = meta.categories.length - 1;
+            if (next === -1) return;
+            e.preventDefault();
+            const nextCat = meta.categories[next];
+            pendingFocus = `tab-${nextCat.key}`;
+            activeKey = nextCat.key;
+            paint();
+          },
+        }, h('span', { class: 'tab-emoji', text: c.emoji }), h('span', { text: c.shortName })),
       ),
     );
+    container.appendChild(tabs);
 
     // ---- picker
     const input = h('input', {
       class: 'search-input',
       type: 'search',
-      placeholder: `지역 찾기 (예: 강남구, 고양시)`,
+      placeholder: '지역 찾기 (예: 강남구, 고양시)',
       'aria-label': '지역 검색',
       autocomplete: 'off',
       inputmode: 'search',
+      'data-focus-key': 'home-search',
     });
     if (query) input.value = query;
 
-    const gridHost = h('div', { class: 'grid-host' }, regionGrid(cat));
+    const clearBtn = h('button', {
+      class: 'search-clear',
+      type: 'button',
+      'aria-label': '검색어 지우기',
+      text: '✕',
+    });
+
+    const countEl = h('p', { class: 'search-count muted small', 'aria-live': 'polite' });
+    const gridHost = h('div', { class: 'grid-host' });
+
+    function searchResults(current: CategoryIndex): HTMLElement {
+      const q = normalizeQuery(query);
+      const filtered = q ? current.regions.filter((r) => matchesQuery(r, query)) : current.regions;
+      if (filtered.length > 0) {
+        countEl.textContent = q
+          ? `‘${query.trim()}’ 검색 결과 ${filtered.length}개 지역`
+          : `측정 중인 지역 ${current.regions.length}개 전체`;
+        return regionGroupsHtml(filtered);
+      }
+      countEl.textContent = `‘${query.trim()}’ 검색 결과 없음`;
+      const guide = guideForQuery(meta, current.key, query);
+      if (guide) {
+        return guidePanel(current, guide, () => {
+          query = '';
+          input.value = '';
+          refresh();
+          input.focus();
+        });
+      }
+      return h(
+        'div',
+        { class: 'empty-state' },
+        h('p', { text: `“${query.trim()}”에 맞는 지역이 없어요.` }),
+        h('p', { class: 'muted small', text: `${current.name}는 ${current.regionCount}개 지역에서 측정 중이에요. 구·시 이름으로 찾아보세요 (예: 강남구, 고양시, 해운대구).` }),
+        h('button', {
+          class: 'btn btn-ghost',
+          type: 'button',
+          onclick: () => {
+            query = '';
+            input.value = '';
+            refresh();
+            input.focus();
+          },
+          text: `검색 지우고 전체 ${current.regionCount}개 지역 보기`,
+        }),
+      );
+    }
+
+    function refresh(): void {
+      gridHost.replaceChildren(searchResults(cat));
+      clearBtn.hidden = query.length === 0;
+    }
+
     input.addEventListener('input', () => {
       query = input.value;
-      gridHost.replaceChildren(regionGrid(cat));
+      refresh();
+    });
+    input.addEventListener('keydown', (event) => {
+      const e = event as KeyboardEvent;
+      if (e.key === 'Escape' && query) {
+        e.preventDefault();
+        query = '';
+        input.value = '';
+        refresh();
+      }
+    });
+    clearBtn.addEventListener('click', () => {
+      query = '';
+      input.value = '';
+      refresh();
+      input.focus();
     });
 
     container.appendChild(
       h(
         'main',
-        { class: 'home-main' },
+        { class: 'home-main', id: 'main-content', tabindex: '-1' },
         h(
           'section',
           { class: 'card picker-card' },
@@ -186,15 +308,21 @@ export async function renderHome(root: HTMLElement): Promise<void> {
             h('h2', { text: cat.tagline }),
             h('span', { class: 'pill', text: `${cat.regionCount}개 지역` }),
           ),
-          h('p', { class: 'muted small', text: `이번 주 GenRank 한국 인덱스에서 ${cat.name} 지역 질문이 측정된 ${cat.regionCount}개 지역이에요. 지역을 누르면 AI 6곳의 합의 결과와 상담 전 후보 3곳을 정리해 드려요.` }),
-          input,
+          h(
+            'p',
+            { class: 'muted small' },
+            `이번 주 GenRank 한국 인덱스에서 ${cat.name} 지역 질문이 측정된 ${cat.regionCount}개 지역이에요. ` +
+              '지역을 누르면 AI 6곳의 합의 결과와 상담 전 후보 3곳을 정리해 드려요. 목록에 없는 구는 가까운 측정 지역으로 안내해요.',
+          ),
+          h('div', { class: 'search-row' }, input, clearBtn),
+          countEl,
           gridHost,
         ),
         moversSection(),
         h(
           'section',
           { class: 'card national-card' },
-          h('div', { class: 'section-head' }, h('h2', { text: '전국 흐름도 볼 수 있어요' }), h('span', { class: 'pill', text: `${cat.key === 'services-care-senior' ? '전국' : cat.shortName}` })),
+          h('div', { class: 'section-head' }, h('h2', { text: '전국 흐름도 볼 수 있어요' }), h('span', { class: 'pill', text: cat.shortName })),
           h(
             'p',
             { class: 'muted small' },
@@ -211,6 +339,8 @@ export async function renderHome(root: HTMLElement): Promise<void> {
 
     container.appendChild(siteFooter(meta));
     root.replaceChildren(container);
+    refresh();
+    restoreFocus(focusKey);
   }
 
   paint();

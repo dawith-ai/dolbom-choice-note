@@ -1,7 +1,7 @@
-import { loadCategorySnapshot, loadMeta } from '../data';
+import { DataError, loadCategorySnapshot, loadMeta } from '../data';
 import type { CategorySnapshot, DomainDelta, Meta } from '../types';
 import { h, modelShort, CITATION_TYPE_KO, INTENT_KO } from '../ui';
-import { siteFooter, staleBanner, topBar } from './common';
+import { siteFooter, staleBanner, topBar, notFoundView } from './common';
 
 function safeUrl(url: string | null): string | null {
   if (!url) return null;
@@ -17,32 +17,23 @@ function deltaText(rank: number, previous: number | null): { text: string; cls: 
 }
 
 export async function renderCategory(root: HTMLElement, key: string): Promise<void> {
-  let meta: Meta;
+  const meta: Meta = await loadMeta();
+  const catMeta = meta.categories.find((c) => c.key === key);
+  if (!catMeta) {
+    root.replaceChildren(notFoundView('이 업종의 전국 자료가 없어요', '주소의 업종 이름을 확인하거나 지역 선택으로 돌아가 주세요.'));
+    return;
+  }
   let snap: CategorySnapshot;
   try {
-    [meta, snap] = await Promise.all([loadMeta(), loadCategorySnapshot(key)]);
+    snap = await loadCategorySnapshot(key);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    if (message.includes('404')) {
-      root.replaceChildren(
-        h(
-          'div',
-          { class: 'page' },
-          topBar('전국 흐름', undefined, '#/'),
-          h(
-            'div',
-            { class: 'state-card' },
-            h('p', { class: 'state-title', text: '이 업종의 전국 자료가 없어요' }),
-            h('a', { class: 'btn btn-primary', href: '#/', text: '지역 선택하러 가기' }),
-          ),
-        ),
-      );
+    if (error instanceof DataError && error.status === 404) {
+      root.replaceChildren(notFoundView('이 업종의 전국 자료가 없어요', '아직 전국 스냅샷이 만들어지지 않았어요.'));
       return;
     }
     throw error;
   }
 
-  const catMeta = meta.categories.find((c) => c.key === key);
   const models = [...meta.modelsNational].sort((a, b) => b.weight - a.weight);
   const modelName = (id: string) => {
     const m = models.find((x) => x.id === id);
@@ -52,7 +43,7 @@ export async function renderCategory(root: HTMLElement, key: string): Promise<vo
   const page = h('div', { class: 'page category-page' });
   page.appendChild(topBar(catMeta?.shortName ?? snap.name, `전국 흐름 · 측정 주 ${snap.weekStart}`, '#/'));
 
-  const main = h('main', { class: 'region-main' });
+  const main = h('main', { class: 'region-main', id: 'main-content', tabindex: '-1' });
 
   // ---- hero
   main.appendChild(

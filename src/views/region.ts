@@ -1,4 +1,4 @@
-import { loadMeta, loadRegionNote } from '../data';
+import { DataError, loadMeta, loadRegionNote } from '../data';
 import type { Candidate, Meta, ModelInfo, RegionNote } from '../types';
 import {
   h,
@@ -11,9 +11,12 @@ import {
   fmtRank,
   deltaLabel,
   toast,
+  weekRangeText,
 } from '../ui';
-import { buildNoteText, checklistFor, copyText, loadNote, saveNote, type StoredNote } from '../content';
-import { siteFooter, staleBanner, topBar } from './common';
+import { buildNoteText, checklistFor, copyText, loadNote, saveNote, selectNodeText, type StoredNote } from '../content';
+import { siteFooter, staleBanner, topBar, notFoundView } from './common';
+import { guideForSlug, nearbyRegionsInCategory } from '../regionGuide';
+import { nearbyChips, renderUnmeasuredRegionPage } from './guide';
 
 function safeUrl(url: string | null): string | null {
   if (!url) return null;
@@ -21,27 +24,36 @@ function safeUrl(url: string | null): string | null {
 }
 
 export async function renderRegion(root: HTMLElement, categoryKey: string, slug: string): Promise<void> {
-  let meta: Meta;
+  const meta: Meta = await loadMeta();
+  const cat = meta.categories.find((c) => c.key === categoryKey);
+  if (!cat) {
+    root.replaceChildren(notFoundView('이 업종의 노트가 없어요', '주소의 업종 이름을 확인하거나 지역 선택으로 돌아가 주세요.'));
+    return;
+  }
+  const slim = cat.regions.find((r) => r.slug === slug);
+  if (!slim) {
+    const guide = guideForSlug(meta, categoryKey, slug);
+    if (guide) {
+      renderUnmeasuredRegionPage(root, meta, cat, guide);
+      return;
+    }
+    root.replaceChildren(
+      notFoundView('이 지역 노트가 없어요', '지역 이름을 다시 확인해 주세요. 홈에서 측정 중인 지역을 고를 수 있어요.'),
+    );
+    return;
+  }
+
   let note: RegionNote;
   try {
-    [meta, note] = await Promise.all([loadMeta(), loadRegionNote(categoryKey, slug)]);
+    note = await loadRegionNote(categoryKey, slug);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    if (message.includes('404')) {
-      root.replaceChildren(
-        h(
-          'div',
-          { class: 'page' },
-          topBar('지역을 찾을 수 없어요', undefined, '#/'),
-          h(
-            'div',
-            { class: 'state-card' },
-            h('p', { class: 'state-title', text: '이 지역의 노트가 아직 없어요' }),
-            h('p', { class: 'muted', text: '지역 이름과 업종을 다시 선택해 주세요.' }),
-            h('a', { class: 'btn btn-primary', href: '#/', text: '지역 선택하러 가기' }),
-          ),
-        ),
-      );
+    if (error instanceof DataError && error.status === 404) {
+      const guide = guideForSlug(meta, categoryKey, slug);
+      if (guide) {
+        renderUnmeasuredRegionPage(root, meta, cat, guide);
+        return;
+      }
+      root.replaceChildren(notFoundView('이 지역 노트가 없어요', '지역 이름을 다시 확인해 주세요.'));
       return;
     }
     throw error;
@@ -49,14 +61,23 @@ export async function renderRegion(root: HTMLElement, categoryKey: string, slug:
 
   const catMeta = meta.categories.find((c) => c.key === note.category);
   const content = checklistFor(note.category);
+  const validCheckIds = content.checklist.map((item) => item.id);
   const models: ModelInfo[] = [...note.models].sort((a, b) => b.weight - a.weight);
   const byId = new Map(note.candidates.map((c) => [c.id, c]));
-  let stored: StoredNote = loadNote(note);
+  let stored: StoredNote = loadNote(note, validCheckIds);
   let notice = '';
+  let othersOpen = false;
+  let previewOpen = false;
+  let initialPaintDone = false;
 
   const topList = note.topCandidates.map((id) => byId.get(id)).filter((c): c is Candidate => Boolean(c));
   const topIds = new Set(topList.map((c) => c.id));
   const others = note.candidates.filter((c) => !topIds.has(c.id));
+  const nearby = nearbyRegionsInCategory(meta, note.category, {
+    name: note.regionName,
+    sidoName: note.sidoName,
+    slug: note.regionSlug,
+  });
 
   function pickedCandidates(): Candidate[] {
     return stored.picked.map((id) => byId.get(id)).filter((c): c is Candidate => Boolean(c));
@@ -92,6 +113,17 @@ export async function renderRegion(root: HTMLElement, categoryKey: string, slug:
     paint();
   }
 
+  function captureFocusKey(): string | null {
+    const el = document.activeElement as HTMLElement | null;
+    return el?.dataset?.focusKey ?? null;
+  }
+
+  function restoreFocus(key: string | null): void {
+    if (!key) return;
+    const target = root.querySelector<HTMLElement>(`[data-focus-key="${key.replace(/"/g, '\\"')}"]`);
+    if (target) target.focus({ preventScroll: true });
+  }
+
   function candidateCard(c: Candidate, rank: number): HTMLElement {
     const picked = stored.picked.includes(c.id);
     const dots = models.map((m) => {
@@ -115,7 +147,7 @@ export async function renderRegion(root: HTMLElement, categoryKey: string, slug:
 
     return h(
       'article',
-      { class: `candidate${picked ? ' picked' : ''}` },
+      { class: `candidate${picked ? ' picked' : ''}`, 'data-candidate-id': c.id },
       h(
         'div',
         { class: 'cand-head' },
@@ -125,6 +157,8 @@ export async function renderRegion(root: HTMLElement, categoryKey: string, slug:
           class: `pick-btn${picked ? ' picked' : ''}`,
           type: 'button',
           'aria-pressed': picked ? 'true' : 'false',
+          'aria-label': picked ? `${c.name} 담김 (빼기)` : `${c.name} 후보에 담기`,
+          'data-focus-key': `pick-${c.id}`,
           onclick: () => togglePick(c.id),
           text: picked ? '담김 ✓' : '+ 담기',
         }),
@@ -179,9 +213,36 @@ export async function renderRegion(root: HTMLElement, categoryKey: string, slug:
   function buildNoteCard(): HTMLElement {
     const picked = pickedCandidates();
     const slots: (Candidate | undefined)[] = [0, 1, 2].map((i) => picked[i]);
+
+    const previewPre = h('pre', { tabindex: '-1' });
+    previewPre.textContent = buildNoteText(note, picked, stored.checks, stored.memos);
+    const previewDetails = h(
+      'details',
+      { class: 'note-preview', open: previewOpen || undefined },
+      h('summary', { text: '노트 미리보기' }),
+      previewPre,
+    );
+    previewDetails.addEventListener('toggle', () => {
+      previewOpen = previewDetails.open;
+    });
+
+    const sameAsTop =
+      picked.length === note.topCandidates.length && picked.every((c, i) => c.id === note.topCandidates[i]);
+
     return h(
       'section',
       { class: 'card note-card', id: 'note' },
+      h(
+        'div',
+        { class: 'print-only print-head' },
+        h('p', { class: 'print-kicker', text: '돌봄 선택 노트 · 상담 전 비교 후보 3곳' }),
+        h('h1', { class: 'print-title', text: note.regionFullName }),
+        h('p', { class: 'print-question', text: `“${note.question.text}”` }),
+        h('p', {
+          class: 'print-meta',
+          text: `측정 주 ${note.weekStart} (${weekRangeText(meta.weekStart, meta.weekEnd)}) · 출처: GenRank.com · 방법론 v${note.methodologyVersion ?? '–'}`,
+        }),
+      ),
       h(
         'div',
         { class: 'section-head' },
@@ -191,25 +252,73 @@ export async function renderRegion(root: HTMLElement, categoryKey: string, slug:
       h(
         'ol',
         { class: 'slots' },
-        ...slots.map((c, i) =>
-          h(
+        ...slots.map((c, i) => {
+          if (!c) {
+            return h(
+              'li',
+              { class: 'slot' },
+              h('span', { class: 'slot-num', text: String(i + 1) }),
+              h('span', { class: 'slot-empty', text: '후보 카드에서 ‘담기’를 눌러 채워요' }),
+            );
+          }
+          const memoInput = h('input', {
+            class: 'slot-memo',
+            type: 'text',
+            maxlength: 120,
+            placeholder: '확인 메모 (예: 상담 날짜·면회 규칙)',
+            'aria-label': `${c.name} 확인 메모`,
+            'data-focus-key': `memo-${c.id}`,
+          });
+          memoInput.value = stored.memos[c.id] ?? '';
+          const memoPrint = h('p', {
+            class: 'slot-memo-print print-only',
+            text: stored.memos[c.id] ? `메모: ${stored.memos[c.id].trim()}` : '',
+          });
+          memoInput.addEventListener('input', () => {
+            const value = memoInput.value.slice(0, 120);
+            if (value.trim()) stored.memos[c.id] = value;
+            else delete stored.memos[c.id];
+            memoPrint.textContent = value.trim() ? `메모: ${value.trim()}` : '';
+            previewPre.textContent = buildNoteText(note, pickedCandidates(), stored.checks, stored.memos);
+            persist();
+          });
+          return h(
             'li',
-            { class: `slot${c ? ' filled' : ''}` },
+            { class: 'slot filled' },
             h('span', { class: 'slot-num', text: String(i + 1) }),
-            c
-              ? h(
-                  'div',
-                  { class: 'slot-body' },
-                  h('strong', { text: c.name }),
-                  h('small', { text: `이번 주 AI ${models.length}곳 중 ${c.aiCountWeek}곳 · 4주 언급률 ${fmtPct(c.mentionRate4w)} · 4주 평균 ${fmtRank(c.meanRank4w)}` }),
-                )
-              : h('span', { class: 'slot-empty', text: '후보 카드에서 ‘담기’를 눌러 채워요' }),
-            c
-              ? h('button', { class: 'slot-remove', type: 'button', 'aria-label': `${c.name} 빼기`, onclick: () => togglePick(c.id), text: '✕' })
-              : null,
-          ),
-        ),
+            h(
+              'div',
+              { class: 'slot-body' },
+              h('strong', { text: c.name }),
+              h('small', { text: `이번 주 AI ${models.length}곳 중 ${c.aiCountWeek}곳 · 4주 언급률 ${fmtPct(c.mentionRate4w)} · 4주 평균 ${fmtRank(c.meanRank4w)}` }),
+              memoInput,
+              memoPrint,
+            ),
+            h('button', {
+              class: 'slot-remove',
+              type: 'button',
+              'aria-label': `${c.name} 빼기`,
+              'data-focus-key': `pick-${c.id}`,
+              onclick: () => togglePick(c.id),
+              text: '✕',
+            }),
+          );
+        }),
       ),
+      !sameAsTop
+        ? h('button', {
+            class: 'btn btn-ghost small-btn',
+            type: 'button',
+            'data-focus-key': 'reset-picks',
+            onclick: () => {
+              stored.picked = [...note.topCandidates];
+              notice = '';
+              persist();
+              paint();
+            },
+            text: '추천 3곳으로 채우기',
+          })
+        : null,
       notice ? h('p', { class: 'notice', role: 'status', text: notice }) : null,
       h(
         'div',
@@ -219,23 +328,36 @@ export async function renderRegion(root: HTMLElement, categoryKey: string, slug:
           {
             class: 'btn btn-primary',
             type: 'button',
+            'data-focus-key': 'copy-note',
             onclick: async () => {
-              const ok = await copyText(buildNoteText(note, pickedCandidates(), stored.checks));
-              toast(ok ? '노트를 복사했어요 — 메모장·가족 단체방에 붙여 넣어 보세요' : '복사에 실패했어요. 미리보기에서 직접 복사해 주세요');
+              const text = buildNoteText(note, pickedCandidates(), stored.checks, stored.memos);
+              const ok = await copyText(text);
+              if (ok) {
+                toast('노트를 복사했어요 — 메모장·가족 단체방에 붙여 넣어 보세요');
+              } else {
+                previewOpen = true;
+                previewDetails.open = true;
+                previewPre.textContent = text;
+                selectNodeText(previewPre);
+                toast('복사에 실패했어요. 미리보기 글을 선택해 두었어요 — Ctrl+C로 복사해 주세요');
+              }
             },
           },
           svgIcon(ICON_COPY, 18),
           '노트 복사',
         ),
-        h('button', { class: 'btn btn-ghost', type: 'button', onclick: () => window.print() }, svgIcon(ICON_PRINT, 18), '인쇄·PDF'),
+        h('button', {
+          class: 'btn btn-ghost',
+          type: 'button',
+          'data-focus-key': 'print-note',
+          onclick: () => window.print(),
+        }, svgIcon(ICON_PRINT, 18), '인쇄·PDF'),
       ),
-      h(
-        'details',
-        { class: 'note-preview' },
-        h('summary', { text: '노트 미리보기' }),
-        h('pre', { text: buildNoteText(note, picked, stored.checks) }),
-      ),
-      h('p', { class: 'muted small', text: '후보와 체크리스트는 이 기기에만 저장돼요. 서버로 보내지 않아요.' }),
+      previewDetails,
+      h('p', {
+        class: 'muted small note-hint',
+        text: '후보·메모·체크리스트는 이 기기에만 저장돼요. 서버로 보내지 않아요. 인쇄·PDF를 누르면 이 노트와 체크리스트만 깔끔하게 인쇄돼요.',
+      }),
     );
   }
 
@@ -258,14 +380,14 @@ export async function renderRegion(root: HTMLElement, categoryKey: string, slug:
     if (rows.length === 0) {
       return h(
         'section',
-        { class: 'card' },
+        { class: 'card movers-card' },
         h('div', { class: 'section-head' }, h('h2', { text: '이번 주 변화' }), h('span', { class: 'pill', text: '지난주 대비' })),
         h('p', { class: 'muted small', text: '지난주와 비교해 눈에 띄는 변동이 없어요.' }),
       );
     }
     return h(
       'section',
-      { class: 'card' },
+      { class: 'card movers-card' },
       h('div', { class: 'section-head' }, h('h2', { text: '이번 주 변화' }), h('span', { class: 'pill', text: '지난주 대비' })),
       h('ul', { class: 'mover-items' }, ...rows.slice(0, 6)),
       h('p', { class: 'muted small', text: '지난주에도 상위 10곳에 있던 후보만 정확히 비교할 수 있어요. 그 밖의 후보는 ‘지난주 상위 10곳 밖’으로 표시돼요.' }),
@@ -338,6 +460,7 @@ export async function renderRegion(root: HTMLElement, categoryKey: string, slug:
               h('input', {
                 type: 'checkbox',
                 checked: checked ? true : undefined,
+                'data-focus-key': `check-${item.id}`,
                 onchange: () => toggleCheck(item.id),
               }),
               h(
@@ -367,9 +490,9 @@ export async function renderRegion(root: HTMLElement, categoryKey: string, slug:
 
   function othersCard(): HTMLElement | null {
     if (others.length === 0) return null;
-    return h(
+    const details = h(
       'details',
-      { class: 'card others-card' },
+      { class: 'card others-card', open: othersOpen || undefined },
       h('summary', null, h('span', { text: `나머지 후보 ${others.length}곳 더 보기` }), h('span', { class: 'pill', text: 'AI 언급 순' })),
       h(
         'ol',
@@ -389,6 +512,8 @@ export async function renderRegion(root: HTMLElement, categoryKey: string, slug:
               class: `pick-btn small${picked ? ' picked' : ''}`,
               type: 'button',
               'aria-pressed': picked ? 'true' : 'false',
+              'aria-label': picked ? `${c.name} 담김 (빼기)` : `${c.name} 후보에 담기`,
+              'data-focus-key': `pick-${c.id}`,
               onclick: () => togglePick(c.id),
               text: picked ? '담김 ✓' : '+ 담기',
             }),
@@ -396,13 +521,30 @@ export async function renderRegion(root: HTMLElement, categoryKey: string, slug:
         }),
       ),
     );
+    details.addEventListener('toggle', () => {
+      othersOpen = details.open;
+    });
+    return details;
+  }
+
+  function nearbyCard(): HTMLElement | null {
+    if (!nearby.length) return null;
+    return h(
+      'section',
+      { class: 'card nearby-card' },
+      h('div', { class: 'section-head' }, h('h2', { text: '가까운 지역 노트' }), h('span', { class: 'pill', text: '가까운 순' })),
+      h('p', { class: 'muted small', text: '이 업종에서 함께 측정된 가까운 지역이에요. 다른 동네 부모님·지인께도 보여 줄 수 있어요.' }),
+      nearbyChips(nearby, note.category, 6),
+    );
   }
 
   function paint(): void {
+    const focusKey = captureFocusKey();
+    const scrollY = window.scrollY;
     const page = h('div', { class: 'page region-page' });
     page.appendChild(topBar(note.regionFullName, `${catMeta?.shortName ?? note.category} · 측정 주 ${note.weekStart}`, '#/'));
 
-    const main = h('main', { class: 'region-main' });
+    const main = h('main', { class: 'region-main', id: 'main-content', tabindex: '-1' });
 
     main.appendChild(
       h(
@@ -448,6 +590,16 @@ export async function renderRegion(root: HTMLElement, categoryKey: string, slug:
     if (othersNode) main.appendChild(othersNode);
     main.appendChild(citationsCard());
     main.appendChild(checklistCard());
+    const nearbyNode = nearbyCard();
+    if (nearbyNode) main.appendChild(nearbyNode);
+
+    const actions = h(
+      'section',
+      { class: 'card region-actions' },
+      h('a', { class: 'btn btn-ghost btn-block', href: '#/', text: '← 다른 지역 선택하기' }),
+      h('a', { class: 'btn btn-ghost btn-block', href: `#/c/${encodeURIComponent(note.category)}`, text: `${catMeta?.shortName ?? note.category} 전국 흐름 보기 →` }),
+    );
+    main.appendChild(actions);
 
     page.appendChild(main);
     page.appendChild(
@@ -456,6 +608,9 @@ export async function renderRegion(root: HTMLElement, categoryKey: string, slug:
       }),
     );
     root.replaceChildren(page);
+    if (initialPaintDone) window.scrollTo(0, scrollY);
+    initialPaintDone = true;
+    restoreFocus(focusKey);
   }
 
   paint();

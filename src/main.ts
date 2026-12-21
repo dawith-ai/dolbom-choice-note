@@ -10,12 +10,24 @@ const appEl = document.getElementById('app');
 if (!appEl) throw new Error('#app not found');
 const app: HTMLElement = appEl;
 
+const DEFAULT_TITLE = '돌봄 선택 노트 — 우리 지역 요양·돌봄, AI 6곳이 같은 곳을 말하나';
+
 type Route =
   | { name: 'home' }
   | { name: 'region'; category: string; slug: string }
   | { name: 'category'; key: string }
   | { name: 'about' }
   | { name: 'notfound' };
+
+// 경로 기반 딥링크(예: /r/services-care-senior/seoul-gangnam)로 들어온 경우
+// 해시 라우트(/#/r/...)로 옮겨 새로고침·공유 링크 모두 같은 화면을 연다.
+function normalizePathRoute(): void {
+  if (location.hash) return;
+  const path = location.pathname.replace(/\/index\.html?$/, '');
+  if (/^\/(r|c|about)(\/|$)/.test(path)) {
+    history.replaceState(null, '', `/#${path}${location.search}`);
+  }
+}
 
 function parseHash(): Route {
   const raw = location.hash.replace(/^#/, '') || '/';
@@ -34,6 +46,7 @@ function parseHash(): Route {
 }
 
 let renderToken = 0;
+let firstRender = true;
 
 async function render(): Promise<void> {
   const token = ++renderToken;
@@ -55,6 +68,19 @@ async function render(): Promise<void> {
 
   if (token !== renderToken) return; // a newer navigation took over
   app.replaceChildren(target);
+
+  // 문서 제목과 포커스: 화면 이동 뒤 제목을 바꾸고 본문으로 포커스를 옮긴다.
+  const heading = target.querySelector<HTMLElement>('main h1') ?? target.querySelector<HTMLElement>('.topbar-title');
+  const headingText = heading?.textContent?.trim() ?? '';
+  document.title = route.name === 'home' || !headingText ? DEFAULT_TITLE : `${headingText} — 돌봄 선택 노트`;
+  if (!firstRender) {
+    const main = target.querySelector<HTMLElement>('main');
+    if (main) {
+      if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1');
+      main.focus({ preventScroll: true });
+    }
+  }
+  firstRender = false;
 }
 
 window.addEventListener('hashchange', () => {
@@ -62,4 +88,14 @@ window.addEventListener('hashchange', () => {
   void render();
 });
 
+document.getElementById('skip-link')?.addEventListener('click', () => {
+  const main = app.querySelector<HTMLElement>('main');
+  if (main) {
+    if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1');
+    main.focus();
+    main.scrollIntoView();
+  }
+});
+
+normalizePathRoute();
 void render();

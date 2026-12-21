@@ -99,15 +99,20 @@ export function errorView(message: string, onRetry: () => void): HTMLElement {
   );
 }
 
-export function notFoundView(): HTMLElement {
+export function notFoundView(
+  title = '찾는 페이지가 없어요',
+  message = '주소가 바뀌었거나 아직 없는 지역일 수 있어요.',
+): HTMLElement {
   return h(
     'div',
     { class: 'page' },
     h(
       'div',
-      { class: 'state-card' },
-      h('p', { class: 'state-title', text: '찾는 페이지가 없어요' }),
+      { class: 'state-card', role: 'status' },
+      h('p', { class: 'state-title', text: title }),
+      h('p', { class: 'muted small', text: message }),
       h('a', { class: 'btn btn-primary', href: '#/', text: '지역 선택하러 가기' }),
+      h('a', { class: 'btn btn-ghost', href: '#/about', text: '방법론·안내 보기' }),
     ),
   );
 }

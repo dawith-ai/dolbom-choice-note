@@ -12,7 +12,7 @@ export async function renderAbout(root: HTMLElement): Promise<void> {
   const page = h('div', { class: 'page about-page' });
   page.appendChild(topBar('방법론·안내', `측정 주 ${meta.weekStart} · 출처: GenRank.com`, '#/'));
 
-  const main = h('main', { class: 'region-main' });
+  const main = h('main', { class: 'region-main', id: 'main-content', tabindex: '-1' });
   main.appendChild(
     h(
       'section',
@@ -96,6 +96,39 @@ export async function renderAbout(root: HTMLElement): Promise<void> {
 
   main.appendChild(
     section(
+      '지역 질문이 없는 곳은 이렇게 안내해요',
+      h(
+        'p',
+        { class: 'muted small' },
+        `GenRank 한국 인덱스의 지역 질문은 아직 ${meta.categories.map((c) => c.shortName).join(' ')} 각 ${meta.categories.map((c) => c.regionCount).join('/')}개 지역에서만 측정되고 있어요.`,
+      ),
+      h(
+        'ul',
+        { class: 'about-list' },
+        h('li', { text: '측정되지 않은 구(예: 요양원·요양병원의 양천구)를 검색하면 막다른 화면 대신 “아직 없다”고 알리고, 서울 25개 자치구 인접 관계로 고른 가까운 측정 지역(인접 구 → 2-hop 구 → 서울 → 전국)으로 이어 줘요.' }),
+        h('li', { text: '그 지역이 다른 업종(예: 산후조리원·산후도우미)에서는 측정되고 있으면 그 지역 노트로 바로 가는 링크를 보여 줘요.' }),
+        h('li', { text: '지역 노트 아래에도 가까운 지역 노트를 함께 보여 줘 다른 동네와 비교할 수 있어요.' }),
+      ),
+    ),
+  );
+
+  main.appendChild(
+    section(
+      '연결이 끊기거나 오류가 나도 멈추지 않아요',
+      h(
+        'ul',
+        { class: 'about-list' },
+        h('li', { text: '없는 지역·업종 주소로 들어오면 빈 화면 · 404 대신 안내와 돌아가기 버튼을 보여 줘요(불필요한 404 요청도 보내지 않아요).' }),
+        h('li', { text: '스냅샷을 받지 못하면 “화면을 불러오지 못했어요”와 함께 “다시 시도” 버튼을 보여 줘요.' }),
+        h('li', { text: '브라우저 저장소(localStorage) 값이 손상됐거나 형식이 다르면 기본 후보 3곳으로 복구해요. 사용자가 후보를 모두 뺀 상태는 새로고침해도 그대로 유지돼요.' }),
+        h('li', { text: '클립보드 복사가 막혀 있으면 미리보기를 자동으로 열고 노트 글을 범위 선택해 직접 복사할 수 있게 해요.' }),
+        h('li', { text: '인쇄·PDF는 상담 전 노트(후보 3곳·메모·체크리스트)만 깔끔하게 인쇄돼요.' }),
+      ),
+    ),
+  );
+
+  main.appendChild(
+    section(
       '꼭 알아 두세요',
       h(
         'ul',
@@ -113,8 +146,21 @@ export async function renderAbout(root: HTMLElement): Promise<void> {
   main.appendChild(
     section(
       'AI 도구 사용 범위',
-      h('p', { text: '코드 작성·테스트 보조·문서 정리에 AI 코딩 도구(Anthropic Claude 기반)를 사용했어요. 데이터 수집·가공은 GenRank.com 공식 API v2의 응답만 사용하고, 화면의 수치를 임의로 만들거나 바꾸지 않아요.' }),
+      h('p', { text: '코드 작성·디벨롭·디버깅·테스트 보조·문서 정리에 Anthropic Claude 기반 AI 코딩 도구를 사용했어요. 데이터 수집·가공은 GenRank.com 공식 API v2의 응답만 사용하고, 화면의 수치를 임의로 만들거나 바꾸지 않아요.' }),
       h('p', { class: 'muted small' }, '코드는 GitHub 공개 저장소 ', h('a', { href: 'https://github.com/dawith-ai/dolbom-choice-note', target: '_blank', rel: 'noopener noreferrer', text: 'dawith-ai/dolbom-choice-note' }), '에서 볼 수 있어요. GenRank.com 데이터는 GenRank.com 약관(제3조 데이터 라이선스)에 따라 출처를 표기해 이용했어요.'),
+    ),
+  );
+
+  main.appendChild(
+    section(
+      '검증',
+      h(
+        'ul',
+        { class: 'about-list' },
+        h('li', { text: '변환 로직 단위 테스트(node --test): 합의 수·4주 언급률·평균 순위·주간 변화·인용 출처 집계·메타 생성을 검증해요.' }),
+        h('li', { text: 'Playwright E2E 테스트(데스크톱 + 모바일 375×812): 홈·검색·미측정 지역 안내·지역 노트·후보 담기/빼기/새로고침 유지·메모·체크리스트·복사(실패 폴백 포함)·인쇄·전국 흐름·방법론·없는 주소·콘솔 에러 0건·가로 넘침 0건을 확인해요.' }),
+        h('li', { text: '테스트는 저장소의 scripts/tests에 있고 npm test / npm run test:e2e로 실행할 수 있어요.' }),
+      ),
     ),
   );
 

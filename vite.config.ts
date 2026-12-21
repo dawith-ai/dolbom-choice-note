@@ -1,10 +1,10 @@
 import { defineConfig } from 'vite';
 
 // Static site: the built bundle reads the committed JSON snapshot in public/data.
-// base './' keeps asset paths relative so the same build works at a domain root
-// (Vercel) or under a sub-path (GitHub Pages).
+// base '/' keeps asset and data paths absolute so path-style deep links
+// (/r/{업종}/{지역}) and hash routes both load the same files.
 export default defineConfig({
-  base: './',
+  base: '/',
   build: {
     outDir: 'dist',
     emptyOutDir: true,
