@@ -69,7 +69,7 @@ export async function renderAbout(root: HTMLElement): Promise<void> {
         { class: 'model-list' },
         ...[...meta.modelsRegional]
           .sort((a, b) => b.weight - a.weight)
-          .map((m) => h('li', null, h('strong', { text: m.name }), h('span', { text: `${m.provider} · 가중치 ${Math.round(m.weight * 100)}%${m.effectiveFrom ? ` · ${m.effectiveFrom}부터` : ''}` }))),
+          .map((m) => h('li', null, h('strong', { text: m.name }), h('span', { text: `${m.provider} · 가중치 ${Math.round(m.weight * 100)}%${m.effectiveFrom ? ` · ${m.effectiveFrom.slice(0, 10)}부터` : ''}` }))),
       ),
       h('p', { class: 'muted small', text: `전국 화면은 전국 패널 ${meta.modelsNational.length}곳의 가중치를 써요: ${[...meta.modelsNational].sort((a, b) => b.weight - a.weight).map((m) => `${m.name} ${Math.round(m.weight * 100)}%`).join(' · ')}` }),
     ),

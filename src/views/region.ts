@@ -133,7 +133,7 @@ export async function renderRegion(root: HTMLElement, categoryKey: string, slug:
         'div',
         { class: 'consensus-row' },
         h('div', { class: 'dots', 'aria-hidden': 'true' }, ...dots),
-        h('span', { class: 'consensus-count' }, h('b', { text: `${c.aiCountWeek}곳` }), ` / AI ${models.length}곳 언급`),
+        h('span', { class: 'consensus-count' }, `AI ${models.length}곳 중 `, h('b', { text: `${c.aiCountWeek}곳` }), ' 언급'),
         deltaNode,
       ),
       h(
