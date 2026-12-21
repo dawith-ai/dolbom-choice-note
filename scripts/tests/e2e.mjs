@@ -114,7 +114,12 @@ function watch(page, bucket) {
     if (msg.type() === 'error' || msg.type() === 'warning') bucket.push(`console.${msg.type()}: ${msg.text()}`);
   });
   page.on('pageerror', (err) => bucket.push(`pageerror: ${err.message}`));
-  page.on('requestfailed', (req) => bucket.push(`requestfailed: ${req.url()} (${req.failure()?.errorText ?? 'unknown'})`));
+  page.on('requestfailed', (req) => {
+    // 화면 이동으로 진행 중인 요청이 취소되는 것은 서비스 오류가 아니다.
+    const reason = req.failure()?.errorText ?? 'unknown';
+    if (reason === 'net::ERR_ABORTED') return;
+    bucket.push(`requestfailed: ${req.url()} (${reason})`);
+  });
 }
 
 async function noOverflow(page, label) {
@@ -474,9 +479,13 @@ async function runDesktop(browser, base) {
     const nearby = page.locator('.nearby-card .region-chip');
     assert.ok((await nearby.count()) >= 4, '가까운 지역 노트 칩');
     const targetHref = await nearby.first().getAttribute('href');
+    const targetName = (await nearby.first().locator('.region-chip-name').textContent()).trim();
     await nearby.first().click();
     await page.waitForFunction((href) => location.hash === href, targetHref);
-    await page.waitForSelector('.consensus-card');
+    await page.waitForFunction(
+      (name) => (document.querySelector('.topbar-title')?.textContent ?? '').includes(name) && Boolean(document.querySelector('.consensus-card')),
+      targetName,
+    );
     assert.equal(await page.locator('.candidate').count(), 3);
     await noOverflow(page, '가까운 지역 이동');
   });
@@ -742,7 +751,9 @@ async function runMobile(browser, base) {
     await page.waitForSelector('.guide-page');
     await noOverflow(page, '모바일 미측정 딥링크');
     await page.locator('.guide-page .nearby-chip').first().tap();
-    await page.waitForSelector('.consensus-card');
+    await page.waitForFunction(
+      () => (document.querySelector('.topbar-title')?.textContent ?? '').includes('영등포구') && Boolean(document.querySelector('.consensus-card')),
+    );
     assert.match(await page.textContent('.topbar-title'), /영등포구/);
     await noOverflow(page, '모바일 가까운 지역 노트');
   });
